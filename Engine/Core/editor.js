@@ -367,11 +367,14 @@
       }
       if (!Number.isFinite(minY)) minY = 0;
       if (!Number.isFinite(maxY)) maxY = 6;
-      playerRoot.position.y = -minY;
+      const modelHeight = Math.max(maxY - minY, 0.001);
+      const modelScale = 5.2 / modelHeight;
+      playerRoot.scaling.setAll(modelScale);
+      playerRoot.position.y = -minY * modelScale;
       playerGroundY = playerRoot.position.y;
       verticalVelocity = 0;
       grounded = true;
-      addPlayerTag(playerRoot, maxY - minY + 1);
+      addPlayerTag(playerRoot, 5.2 + 0.65);
       activeAnimation = null;
       if (animationGroups.length) {
         playPlayerAnimation(/Idle$/i);
