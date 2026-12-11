@@ -155,7 +155,7 @@
       <p class="eyebrow">RoStudio Studio</p>
       <h1>Criar uma experiência</h1>
       <p class="description">Começa uma nova experiência.</p>
-      <button class="create-button" type="button"><span class="plus" aria-hidden="true">+</span> Criar Experiência</button>
+      <button class="create-button" id="create-button" type="button"><span class="plus" aria-hidden="true">+</span> Criar Experiência</button>
     </section>
   </main>
   <section class="orientation-notice" aria-label="Orientação do dispositivo">
@@ -168,6 +168,12 @@
     <button class="landscape-button" id="landscape-button" type="button">Ativar modo paisagem</button>
   </section>
   <script>
+    document.getElementById("create-button").addEventListener("click", () => {
+      const button = document.getElementById("create-button");
+      button.disabled = true;
+      button.textContent = "Criando Experiência...";
+      window.location.href = "editor.html";
+    });
     document.getElementById("landscape-button").addEventListener("click", async () => {
       try {
         if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
