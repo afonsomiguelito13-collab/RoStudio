@@ -57,27 +57,12 @@
       width: 256, height: 256, subdivisions: 1
     }, scene);
     const material = new BABYLON.StandardMaterial("BaseplateMaterial", scene);
-    material.diffuseColor = BABYLON.Color3.FromHexString("#777777");
-    material.specularColor = new BABYLON.Color3(0.08, 0.08, 0.08);
+    material.diffuseColor = BABYLON.Color3.FromHexString("#808080");
+    material.specularColor = BABYLON.Color3.Black();
     ground.material = material;
     ground.isPickable = false;
 
-    const gridLines = [];
-    for (let n = -128; n <= 128; n += 8) {
-      gridLines.push([
-        new BABYLON.Vector3(n, 0.025, -128),
-        new BABYLON.Vector3(n, 0.025, 128)
-      ]);
-      gridLines.push([
-        new BABYLON.Vector3(-128, 0.025, n),
-        new BABYLON.Vector3(128, 0.025, n)
-      ]);
-    }
-    const grid = BABYLON.MeshBuilder.CreateLineSystem("BaseplateGrid", {
-      lines: gridLines, updatable: false
-    }, scene);
-    grid.color = BABYLON.Color3.FromHexString("#929292");
-    grid.isPickable = false;
+
   }
 
   function updateJoystick(event) {
@@ -179,7 +164,7 @@
   async function createScene() {
     engine = await createEngine();
     scene = new BABYLON.Scene(engine);
-    scene.clearColor = BABYLON.Color4.FromHexString("#30343aff");
+    scene.clearColor = BABYLON.Color4.FromHexString("#555555ff");
     camera = new BABYLON.FreeCamera("EditorCamera", new BABYLON.Vector3(0, 13, -24), scene);
     camera.setTarget(new BABYLON.Vector3(0, 2, 0));
     camera.minZ = 0.1;
@@ -193,9 +178,12 @@
     camera.keysLeft = [];
     camera.keysRight = [];
 
-    scene.addLight(new BABYLON.HemisphericLight("Ambient", new BABYLON.Vector3(0, 1, 0), scene));
+    const ambient = new BABYLON.HemisphericLight("Ambient", new BABYLON.Vector3(0, 1, 0), scene);
+    ambient.intensity = 1.0;
+    ambient.diffuse = new BABYLON.Color3(1, 1, 1);
+    ambient.groundColor = new BABYLON.Color3(0.42, 0.42, 0.42);
     const sun = new BABYLON.DirectionalLight("Sun", new BABYLON.Vector3(-0.4, -1, 0.35), scene);
-    sun.intensity = 0.7;
+    sun.intensity = 0.9;
     makeBaseplate();
 
     engine.runRenderLoop(() => {
@@ -261,6 +249,23 @@
       );
       importedMeshes = result.meshes;
       animationGroups = result.animationGroups || [];
+      for (const mesh of importedMeshes) {
+        mesh.isVisible = true;
+        mesh.visibility = 1;
+        mesh.hasVertexAlpha = false;
+        mesh.useVertexColors = false;
+        const material = mesh.material;
+        if (material && material.getClassName && material.getClassName() === "PBRMaterial") {
+          material.metallic = 0;
+          material.roughness = 1;
+          material.environmentIntensity = 0;
+          material.directIntensity = 1;
+          if (material.albedoTexture) {
+            material.albedoTexture.level = 1;
+            material.albedoTexture.gammaSpace = true;
+          }
+        }
+      }
       playerRoot = new BABYLON.TransformNode("PlayerRoot", scene);
       const rootMesh = result.meshes.find(mesh => mesh.name === "__root__") || result.meshes[0];
       if (rootMesh) {
