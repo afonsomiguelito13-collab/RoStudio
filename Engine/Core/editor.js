@@ -105,8 +105,8 @@
     const forwardInput = -joystickVector.y + (keys.has("KeyW") ? 1 : 0) - (keys.has("KeyS") ? 1 : 0);
     const sideInput = joystickVector.x + (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
     const yaw = clientCameraYaw;
-    const forward = new BABYLON.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-    const right = new BABYLON.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const forward = new BABYLON.Vector3(-Math.sin(yaw), 0, Math.cos(yaw));
+    const right = new BABYLON.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
     const movement = forward.scale(forwardInput).add(right.scale(sideInput));
     if (movement.lengthSquared() > 1) movement.normalize();
     if (movement.lengthSquared() > 0.001) playerRoot.rotation.y = Math.atan2(movement.x, movement.z);
