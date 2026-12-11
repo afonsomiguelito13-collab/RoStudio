@@ -73,7 +73,7 @@
     }
     .console.open ~ .status { display: none; }
     .tool-button.icon { min-width: 34px; padding: 0 9px; font-size: 17px; }
-    .side-panel { position:absolute; z-index:6; top:52px; right:0; bottom:0; width:min(310px,86vw); display:flex; flex-direction:column; background:#171717; border-left:1px solid #383838; transform:translateX(102%); visibility:hidden; pointer-events:none; transition:transform 220ms cubic-bezier(.2,.75,.25,1), visibility 220ms; will-change:transform; }
+    .side-panel { position:absolute; z-index:6; top:58px; right:0; bottom:0; width:min(310px,86vw); display:flex; flex-direction:column; background:#171717; border-left:1px solid #383838; transform:translateX(102%); visibility:hidden; pointer-events:none; transition:transform 220ms cubic-bezier(.2,.75,.25,1), visibility 220ms; will-change:transform; }
     .side-panel.open { transform:translateX(0); visibility:visible; pointer-events:auto; }
     .tree-icon { width:17px; height:17px; flex:none; display:grid; place-items:center; color:#aeb8c7; }
     .tree-icon svg { width:16px; height:16px; display:block; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
@@ -103,7 +103,7 @@
     .settings-card textarea { min-height:82px; resize:vertical; }
     .settings-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
     @media (max-width:600px) {
-      .side-panel { top:48px; }
+      .side-panel { top:52px; }
       .properties { max-height:42vh; }
       .property-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
     }
@@ -135,6 +135,7 @@
         <button class="transform-button active" id="move-tool" type="button" disabled>Move</button>
         <button class="transform-button" id="size-tool" type="button" disabled>Size</button>
       </div>
+      <button class="tool-button" id="create-part-button" type="button">+ Part</button>
       <button class="tool-button" id="console-button" type="button">Console</button>
       <button class="tool-button" id="save-project" type="button">Save</button>
       <button class="tool-button icon" id="settings-button" type="button" aria-label="Game Settings">|||</button>
