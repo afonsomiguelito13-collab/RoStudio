@@ -168,7 +168,7 @@
     const moving = movement.lengthSquared() > 0.001;
     if (movement.lengthSquared() > 1) movement.normalize();
     if (moving) playerRoot.rotation.y = Math.atan2(movement.x, movement.z);
-    playerRoot.position.addInPlace(movement.scale(7 * deltaSeconds));
+    playerRoot.position.addInPlace(movement.scale(WalkSpeed * deltaSeconds));
     verticalVelocity -= 22 * deltaSeconds;
     playerRoot.position.y += verticalVelocity * deltaSeconds;
     if (playerRoot.position.y <= playerGroundY) {
@@ -183,14 +183,23 @@
     camera.setTarget(target);
   }
 
+  const WalkSpeed = 16;
   let activeAnimation = null;
 
   function playPlayerAnimation(pattern, loop = true) {
     const next = animationGroups.find(group => pattern.test(group.name));
     if (!next || next === activeAnimation) return;
-    for (const group of animationGroups) {
-      if (group !== next && group.isPlaying) group.stop();
+    if (activeAnimation) {
+      activeAnimation.stop();
+      activeAnimation.reset();
     }
+    for (const group of animationGroups) {
+      if (group !== next && group.isPlaying) {
+        group.stop();
+        group.reset();
+      }
+    }
+    next.reset();
     activeAnimation = next;
     next.start(loop);
     log("Animação ativa: " + next.name);
