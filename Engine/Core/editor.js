@@ -178,12 +178,16 @@
     for (const item of objectStore.values()) {
       if (item.className !== "Part" || item.id === "baseplate" || !item.mesh || item.mesh.isDisposed()) continue;
       const mesh = item.mesh;
-      if (mesh.metadata?.anchored !== false || !mesh.checkCollisions) continue;
+      if (mesh.metadata?.anchored !== false) continue;
       let velocity = physicsVelocities.get(item.id) || 0;
       velocity = Math.max(velocity - GRAVITY * deltaSeconds, -80);
       const previousY = mesh.position.y;
-      mesh.moveWithCollisions(new BABYLON.Vector3(0, velocity * deltaSeconds, 0));
-      if (velocity < 0 && mesh.position.y > previousY + velocity * deltaSeconds + 0.001) velocity = 0;
+      if (mesh.checkCollisions) {
+        mesh.moveWithCollisions(new BABYLON.Vector3(0, velocity * deltaSeconds, 0));
+        if (velocity < 0 && mesh.position.y > previousY + velocity * deltaSeconds + 0.001) velocity = 0;
+      } else {
+        mesh.position.y += velocity * deltaSeconds;
+      }
       physicsVelocities.set(item.id, velocity);
     }
   }
