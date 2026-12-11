@@ -82,7 +82,7 @@
       width: 256, height: 256, subdivisions: 1
     }, scene);
     top.parent = ground;
-    top.position.y = 0.501;
+    top.position.y = 0.515;
     top.isPickable = false;
     const topMaterial = new BABYLON.StandardMaterial("BaseplateTextureMaterial", scene);
     topMaterial.diffuseColor = BABYLON.Color3.White();
@@ -340,10 +340,12 @@
     gizmoManager.positionGizmoEnabled = true;
     gizmoManager.scaleGizmoEnabled = true;
     gizmoManager.rotationGizmoEnabled = false;
+    gizmoManager.gizmos.rotationGizmo.scaleRatio = 1.15;
     gizmoManager.gizmos.positionGizmo.scaleRatio = 1.55;
     gizmoManager.gizmos.scaleGizmo.scaleRatio = 1.35;
     gizmoManager.gizmos.positionGizmo.onDragEndObservable.add(syncTransformProperties);
     gizmoManager.gizmos.scaleGizmo.onDragEndObservable.add(syncTransformProperties);
+    gizmoManager.gizmos.rotationGizmo.onDragEndObservable.add(syncTransformProperties);
     gizmoManager.positionGizmoEnabled = false;
     gizmoManager.scaleGizmoEnabled = false;
     camera.keysUp = [];
@@ -633,11 +635,12 @@
     document.getElementById("size-tool").disabled = !canTransform;
     gizmoManager.positionGizmoEnabled = canTransform && transformMode === "move";
     gizmoManager.scaleGizmoEnabled = canTransform && transformMode === "size";
-    gizmoManager.rotationGizmoEnabled = false;
+    gizmoManager.rotationGizmoEnabled = canTransform && transformMode === "rotate";
     gizmoManager.boundingBoxGizmoEnabled = false;
     gizmoManager.attachToMesh(canTransform ? mesh : null);
     document.getElementById("move-tool").classList.toggle("active", transformMode === "move");
     document.getElementById("size-tool").classList.toggle("active", transformMode === "size");
+    document.getElementById("rotate-tool").classList.toggle("active", transformMode === "rotate");
   }
 
   function syncTransformProperties() {
@@ -649,13 +652,14 @@
       : [2 * mesh.scaling.x, 2 * mesh.scaling.y, 2 * mesh.scaling.z];
     item.properties.Position = [mesh.position.x, mesh.position.y, mesh.position.z].map(v => Number(v.toFixed(2))).join(", ");
     item.properties.Size = size.map(v => Number(v.toFixed(2))).join(", ");
+    item.properties.Rotation = [mesh.rotation.x, mesh.rotation.y, mesh.rotation.z].map(v => Number((v * 180 / Math.PI).toFixed(1))).join(", ");
     if (document.getElementById("properties-panel").classList.contains("open")) renderProperties(item);
   }
 
   function propertyDefinitions(item) {
     const common = { Name: "text", Parent: "parent" };
     const types = {
-      Part: { Color: "color", Anchored: "boolean", CanCollide: "boolean", CanTouch: "boolean", CanQuery: "boolean", Size: "vector", Position: "vector", Transparency: "number", Material: "material" },
+      Part: { Color: "color", Anchored: "boolean", CanCollide: "boolean", CanTouch: "boolean", CanQuery: "boolean", Size: "vector", Position: "vector", Rotation: "vector", Transparency: "number", Material: "material" },
       Script: { Enabled: "boolean", Runnable: "boolean" },
       LocalScript: { Enabled: "boolean", Runnable: "boolean" },
       Model: { PrimaryPart: "text" },
@@ -789,9 +793,12 @@
       mesh.material.alpha = preset.alpha ?? (1 - Number(item.properties.Transparency || 0));
       mesh.visibility = 1;
     }
-    if (key === "Position") {
+    if (key === "Position" || key === "Rotation") {
       const values = value.split(",").map(Number);
-      if (values.length === 3 && values.every(Number.isFinite)) mesh.position.set(...values);
+      if (values.length === 3 && values.every(Number.isFinite)) {
+        if (key === "Position") mesh.position.set(...values);
+        else mesh.rotation.set(...values.map(v => v * Math.PI / 180));
+      }
     }
     if (key === "Size") {
       const values = value.split(",").map(Number);
@@ -817,7 +824,7 @@
       mesh.metadata = { anchored: true, cantouch: true, canquery: true };
       object.mesh = mesh;
       object.properties = { Color: "#a6a6a6", Anchored: true, CanCollide: true, CanTouch: true, CanQuery: true,
-        Size: "2, 2, 2", Position: "0, 1, 0", Transparency: 0, Material: "Plastic" };
+        Size: "2, 2, 2", Position: "0, 1, 0", Rotation: "0, 0, 0", Transparency: 0, Material: "Plastic" };
     } else if (className === "Script" || className === "LocalScript") {
       object.properties = { Enabled: true, Runnable: true };
     } else if (className === "Model") {
