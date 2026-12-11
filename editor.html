@@ -68,8 +68,14 @@
     }
     .console.open ~ .status { display: none; }
     .tool-button.icon { min-width: 34px; padding: 0 9px; font-size: 17px; }
-    .side-panel { position:absolute; z-index:6; top:58px; right:0; bottom:0; width:min(290px,82vw); display:none; flex-direction:column; background:#171717; border-left:1px solid #383838; }
-    .side-panel.open { display:flex; }
+    .side-panel { position:absolute; z-index:6; top:58px; right:0; bottom:0; width:min(310px,86vw); display:flex; flex-direction:column; background:#171717; border-left:1px solid #383838; transform:translateX(102%); visibility:hidden; pointer-events:none; transition:transform 220ms cubic-bezier(.2,.75,.25,1), visibility 220ms; will-change:transform; }
+    .side-panel.open { transform:translateX(0); visibility:visible; pointer-events:auto; }
+    .tree-icon { width:17px; height:17px; flex:none; display:grid; place-items:center; color:#aeb8c7; }
+    .tree-icon svg { width:16px; height:16px; display:block; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+    .add-menu { position:absolute; z-index:2; top:38px; right:10px; display:none; min-width:155px; padding:5px; background:#222; border:1px solid #444; border-radius:7px; }
+    .add-menu.open { display:grid; gap:3px; }
+    .add-menu button { border:0; border-radius:4px; background:transparent; color:#eee; padding:8px 9px; text-align:left; font-size:12px; }
+    .add-menu button:hover { background:#343434; }
     .panel-head { min-height:42px; display:flex; align-items:center; justify-content:space-between; padding:0 12px; border-bottom:1px solid #333; font-size:12px; font-weight:700; }
     .panel-actions { display:flex; gap:5px; }
     .mini-button { border:1px solid #414141; border-radius:5px; background:#222; color:#eee; padding:5px 8px; font-size:11px; }
@@ -138,7 +144,12 @@
     </section>
     <div class="status" id="render-status">A iniciar motor…</div>
     <aside class="side-panel" id="explorer-panel">
-      <div class="panel-head"><span>Explorer</span><div class="panel-actions"><button class="mini-button" id="add-object" type="button">+</button><button class="mini-button" id="rename-object" type="button">Rename</button><button class="mini-button" id="delete-object" type="button">Delete</button><button class="mini-button" id="close-explorer" type="button">×</button></div></div>
+      <div class="panel-head"><span>Explorer</span><div class="panel-actions"><button class="mini-button" id="add-object" type="button" aria-label="Adicionar objeto">+</button><button class="mini-button" id="rename-object" type="button">Rename</button><button class="mini-button" id="delete-object" type="button">Delete</button><button class="mini-button" id="close-explorer" type="button">×</button></div></div>
+      <div class="add-menu" id="add-menu">
+        <button type="button" data-create="Part">▧ &nbsp; Part</button>
+        <button type="button" data-create="Script">≡ &nbsp; Script</button>
+        <button type="button" data-create="LocalScript">⌘ &nbsp; LocalScript</button>
+      </div>
       <div class="tree" id="explorer-tree"></div>
     </aside>
     <section class="properties" id="properties-panel">
