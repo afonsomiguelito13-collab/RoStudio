@@ -282,11 +282,13 @@
     camera.attachControl(canvas, true);
     gizmoManager = new BABYLON.GizmoManager(scene);
     gizmoManager.usePointerToAttachGizmos = false;
-    gizmoManager.positionGizmoEnabled = false;
-    gizmoManager.scaleGizmoEnabled = false;
+    gizmoManager.positionGizmoEnabled = true;
+    gizmoManager.scaleGizmoEnabled = true;
     gizmoManager.rotationGizmoEnabled = false;
     gizmoManager.gizmos.positionGizmo.onDragEndObservable.add(syncTransformProperties);
     gizmoManager.gizmos.scaleGizmo.onDragEndObservable.add(syncTransformProperties);
+    gizmoManager.positionGizmoEnabled = false;
+    gizmoManager.scaleGizmoEnabled = false;
     camera.keysUp = [];
     camera.keysDown = [];
     camera.keysLeft = [];
