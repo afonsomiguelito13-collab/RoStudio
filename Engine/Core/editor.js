@@ -584,7 +584,7 @@
       : [2 * mesh.scaling.x, 2 * mesh.scaling.y, 2 * mesh.scaling.z];
     item.properties.Position = [mesh.position.x, mesh.position.y, mesh.position.z].map(v => Number(v.toFixed(2))).join(", ");
     item.properties.Size = size.map(v => Number(v.toFixed(2))).join(", ");
-    renderProperties(item);
+    if (document.getElementById("properties-panel").classList.contains("open")) renderProperties(item);
   }
 
   function propertyDefinitions(item) {
