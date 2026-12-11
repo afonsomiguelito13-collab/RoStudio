@@ -95,6 +95,17 @@
       outline-offset: 3px;
     }
     .plus { font-size: 20px; font-weight: 400; line-height: 1; }
+    .saved-project { display:none; margin:30px auto 0; padding:16px; border:1px solid #302e2a; border-radius:10px; background:#171614; text-align:left; }
+    .saved-project.visible { display:block; }
+    .project-card-head { display:flex; align-items:center; gap:12px; }
+    .project-icon { width:42px; height:42px; display:grid; place-items:center; border:1px solid #3b3934; border-radius:8px; background:#22201c; color:#d6d3cd; font-size:20px; }
+    .project-info { min-width:0; flex:1; }
+    .project-info strong { display:block; overflow:hidden; color:#fff; font-size:14px; text-overflow:ellipsis; white-space:nowrap; }
+    .project-info span { display:block; margin-top:4px; color:#8f8b84; font-size:11px; }
+    .project-actions { display:flex; gap:8px; margin-top:14px; }
+    .project-actions button { min-height:36px; padding:0 13px; border:1px solid #45413a; border-radius:7px; background:#24221e; color:#eee; font:600 12px "DM Sans",sans-serif; cursor:pointer; }
+    .project-actions .enter-project { flex:1; border-color:#2563eb; background:#2563eb; color:#fff; }
+    .project-actions .delete-project { color:#f0a6a0; }
     .orientation-notice { display: none; }
     @media (orientation: portrait) and (max-width: 700px) {
       .orientation-notice {
@@ -156,6 +167,16 @@
       <h1>Criar uma experiência</h1>
       <p class="description">Começa uma nova experiência.</p>
       <button class="create-button" id="create-button" type="button"><span class="plus" aria-hidden="true">+</span> Criar Experiência</button>
+      <article class="saved-project" id="saved-project">
+        <div class="project-card-head">
+          <div class="project-icon" aria-hidden="true">▦</div>
+          <div class="project-info"><strong id="saved-project-name">Baseplate</strong><span>Guardado neste dispositivo</span></div>
+        </div>
+        <div class="project-actions">
+          <button class="enter-project" id="enter-project" type="button">Entrar</button>
+          <button class="delete-project" id="delete-project" type="button">Deletar</button>
+        </div>
+      </article>
     </section>
   </main>
   <section class="orientation-notice" aria-label="Orientação do dispositivo">
@@ -168,11 +189,36 @@
     <button class="landscape-button" id="landscape-button" type="button">Ativar modo paisagem</button>
   </section>
   <script>
+    const projectCard = document.getElementById("saved-project");
+    const projectName = document.getElementById("saved-project-name");
+    const readProject = () => {
+      try {
+        const project = JSON.parse(localStorage.getItem("rostudio-project") || "null");
+        if (!project || project.format !== "RoStudioPlace" || project.formatVersion !== 1) return null;
+        return project;
+      } catch {
+        return null;
+      }
+    };
+    const savedProject = readProject();
+    if (savedProject) {
+      projectName.textContent = savedProject.game?.name || "Baseplate";
+      projectCard.classList.add("visible");
+    }
     document.getElementById("create-button").addEventListener("click", () => {
       const button = document.getElementById("create-button");
       button.disabled = true;
       button.textContent = "Criando Experiência...";
       window.location.href = "editor.html";
+    });
+    document.getElementById("enter-project").addEventListener("click", () => {
+      window.location.href = "editor.html";
+    });
+    document.getElementById("delete-project").addEventListener("click", () => {
+      if (!window.confirm("Deletar a experiência guardada?")) return;
+      localStorage.removeItem("rostudio-project");
+      localStorage.removeItem("rostudio-game-settings");
+      projectCard.classList.remove("visible");
     });
     document.getElementById("landscape-button").addEventListener("click", async () => {
       try {
