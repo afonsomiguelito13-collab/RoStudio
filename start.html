@@ -202,7 +202,7 @@
     };
     const savedProject = readProject();
     if (savedProject) {
-      projectName.textContent = savedProject.game?.name || "Baseplate";
+      projectName.textContent = "Baseplate";
       projectCard.classList.add("visible");
     }
     document.getElementById("create-button").addEventListener("click", () => {
