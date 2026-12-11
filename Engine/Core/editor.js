@@ -165,8 +165,9 @@
     const forward = new BABYLON.Vector3(-Math.sin(yaw), 0, Math.cos(yaw));
     const right = new BABYLON.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
     const movement = forward.scale(forwardInput).add(right.scale(sideInput));
+    const moving = movement.lengthSquared() > 0.001;
     if (movement.lengthSquared() > 1) movement.normalize();
-    if (movement.lengthSquared() > 0.001) playerRoot.rotation.y = Math.atan2(movement.x, movement.z);
+    if (moving) playerRoot.rotation.y = Math.atan2(movement.x, movement.z);
     playerRoot.position.addInPlace(movement.scale(7 * deltaSeconds));
     verticalVelocity -= 22 * deltaSeconds;
     playerRoot.position.y += verticalVelocity * deltaSeconds;
@@ -175,10 +176,38 @@
       verticalVelocity = 0;
       grounded = true;
     }
+    updatePlayerAnimation(moving);
     const target = playerRoot.position.add(new BABYLON.Vector3(0, 2.2, 0));
     const offset = new BABYLON.Vector3(Math.sin(yaw) * clientCameraDistance, 2.2 + clientCameraPitch * 5, -Math.cos(yaw) * clientCameraDistance);
     camera.position.copyFrom(target.add(offset));
     camera.setTarget(target);
+  }
+
+  let activeAnimation = null;
+
+  function playPlayerAnimation(pattern, loop = true) {
+    const next = animationGroups.find(group => pattern.test(group.name));
+    if (!next || next === activeAnimation) return;
+    for (const group of animationGroups) {
+      if (group !== next && group.isPlaying) group.stop();
+    }
+    activeAnimation = next;
+    next.start(loop);
+    log("Animação ativa: " + next.name);
+  }
+
+  function updatePlayerAnimation(moving) {
+    if (verticalVelocity > 0.5) {
+      playPlayerAnimation(/\\|Jump$/i, false);
+    } else if (verticalVelocity < -0.5 && !grounded) {
+      playPlayerAnimation(/\\|Fall$/i);
+    } else if (!grounded) {
+      playPlayerAnimation(/\\|Jump$/i, false);
+    } else if (moving) {
+      playPlayerAnimation(keys.has("ShiftLeft") ? /\\|RunAnim$/i : /\\|WalkAnim$/i);
+    } else {
+      playPlayerAnimation(/\\|Idle$/i);
+    }
   }
 
   function jump() {
@@ -300,7 +329,7 @@
     runButton.textContent = "A iniciar…";
     try {
       const result = await BABYLON.SceneLoader.ImportMeshAsync(
-        null, "./", "roblox_r6_most_accurate_animations.glb", scene
+        null, "./", "r6_roblox_noob_animated%20(1).glb", scene
       );
       importedMeshes = result.meshes;
       animationGroups = result.animationGroups || [];
@@ -343,10 +372,9 @@
       verticalVelocity = 0;
       grounded = true;
       addPlayerTag(playerRoot, maxY - minY + 1);
-      const idle = animationGroups.find(group => /idle|stand/i.test(group.name)) || animationGroups[0];
-      if (idle) {
-        idle.start(true);
-        log("Animação ativa: " + (idle.name || "animação 1"));
+      activeAnimation = null;
+      if (animationGroups.length) {
+        playPlayerAnimation(/\\|Idle$/i);
       } else {
         log("Modelo carregado sem grupos de animação.", "error");
       }
@@ -402,6 +430,7 @@
     if (mode !== "client") return;
     for (const group of animationGroups) group.stop();
     animationGroups = [];
+    activeAnimation = null;
     for (const mesh of importedMeshes) {
       if (mesh && !mesh.isDisposed()) mesh.dispose(false, true);
     }
