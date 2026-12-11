@@ -67,6 +67,8 @@
     material.specularColor = BABYLON.Color3.Black();
     ground.material = material;
     ground.isPickable = true;
+    ground.checkCollisions = true;
+    ground.metadata = { anchored: true, cantouch: true, canquery: true };
     baseplateMesh = ground;
     registerObject({ id: "baseplate", name: "Baseplate", className: "Part", parentId: "Workspace", mesh: ground,
       properties: { Color: "#808080", Anchored: true, CanCollide: true, CanTouch: true, CanQuery: true,
