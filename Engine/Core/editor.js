@@ -122,6 +122,7 @@
     const right = new BABYLON.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const movement = forward.scale(forwardInput).add(right.scale(sideInput));
     if (movement.lengthSquared() > 1) movement.normalize();
+    if (movement.lengthSquared() > 0.001) playerRoot.rotation.y = Math.atan2(movement.x, movement.z);
     playerRoot.position.addInPlace(movement.scale(7 * deltaSeconds));
     verticalVelocity -= 22 * deltaSeconds;
     playerRoot.position.y += verticalVelocity * deltaSeconds;
@@ -207,7 +208,9 @@
     canvas.addEventListener("wheel", event => {
       event.preventDefault();
       const direction = camera.getDirection(BABYLON.Vector3.Forward());
-      camera.position.addInPlace(direction.scale(Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY) * 0.012, 3)));
+      const zoom = Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY) * 0.012, 3);
+      if (mode === "client") clientCameraDistance = BABYLON.Scalar.Clamp(clientCameraDistance + zoom, 3, 18);
+      else camera.position.addInPlace(direction.scale(zoom));
     }, { passive: false });
     canvas.addEventListener("pointerdown", event => {
       if (event.pointerType !== "touch") return;
