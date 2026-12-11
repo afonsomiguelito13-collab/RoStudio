@@ -340,6 +340,8 @@
     gizmoManager.positionGizmoEnabled = true;
     gizmoManager.scaleGizmoEnabled = true;
     gizmoManager.rotationGizmoEnabled = false;
+    gizmoManager.gizmos.positionGizmo.scaleRatio = 1.55;
+    gizmoManager.gizmos.scaleGizmo.scaleRatio = 1.35;
     gizmoManager.gizmos.positionGizmo.onDragEndObservable.add(syncTransformProperties);
     gizmoManager.gizmos.scaleGizmo.onDragEndObservable.add(syncTransformProperties);
     gizmoManager.positionGizmoEnabled = false;
@@ -464,7 +466,6 @@
       grounded = true;
       smoothedMove = BABYLON.Vector3.Zero();
       addPlayerTag(playerRoot, 5.2);
-      smoothedMove = BABYLON.Vector3.Zero();
       activeAnimation = null;
       if (animationGroups.length) {
         playPlayerAnimation(/Idle2$/i);
