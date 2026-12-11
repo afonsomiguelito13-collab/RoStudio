@@ -11,6 +11,8 @@
   <style>
     :root { color-scheme: dark; font-family: "DM Sans", sans-serif; background: #111111; color: #f5f5f5; }
     * { box-sizing: border-box; }
+    ul, ol { list-style: none; margin: 0; padding: 0; }
+    li::marker { content: ""; }
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
     body { background: #111111; }
     button { font: inherit; }
@@ -46,6 +48,9 @@
       pointer-events: none;
     }
     .joystick-label { position: absolute; left: 0; right: 0; bottom: -19px; color: rgba(255,255,255,.7); text-align: center; font-size: 10px; }
+    .jump-button { position: absolute; z-index: 3; right: 28px; bottom: 35px; width: 76px; height: 76px; border: 1px solid rgba(255,255,255,.4); border-radius: 50%; background: rgba(37,99,235,.88); color: #fff; font-weight: 700; touch-action: none; user-select: none; }
+    .jump-button:active { background: #1d4ed8; transform: scale(.96); }
+    .jump-button[hidden] { display: none; }
     .console {
       position: absolute; z-index: 5; right: 16px; bottom: 16px; width: min(390px, calc(100vw - 32px));
       max-height: 42vh; display: none; flex-direction: column; overflow: hidden;
@@ -69,6 +74,7 @@
       .tool-button { min-height: 32px; padding: 0 10px; font-size: 11px; }
       .joystick { width: 112px; height: 112px; left: 17px; bottom: 22px; }
       .stick { width: 44px; height: 44px; margin: -22px; }
+      .jump-button { width: 68px; height: 68px; right: 20px; bottom: 30px; }
     }
   </style>
 </head>
@@ -90,8 +96,9 @@
     <canvas id="renderCanvas" aria-label="Vista 3D do RoStudio"></canvas>
     <div class="joystick" id="joystick" aria-label="Joystick de movimento">
       <div class="stick" id="stick"></div>
-      <span class="joystick-label">Mover / voar</span>
+      <span class="joystick-label" id="joystick-label">Mover / voar</span>
     </div>
+    <button class="jump-button" id="jump-button" type="button" hidden>SALTAR</button>
     <section class="console" id="console-panel">
       <div class="console-head">Console</div>
       <div class="console-output" id="console-output"></div>
