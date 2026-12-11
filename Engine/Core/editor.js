@@ -892,6 +892,7 @@
     transformMode = "size";
     updateTransformGizmo();
   });
+  document.getElementById("create-part-button").addEventListener("click", () => createObject("Part"));
   document.getElementById("console-button").addEventListener("click", () => {
     consolePanel.classList.toggle("open");
   });
