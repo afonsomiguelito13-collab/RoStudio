@@ -8,6 +8,8 @@
   const consoleOutput = document.getElementById("console-output");
   const joystick = document.getElementById("joystick");
   const stick = document.getElementById("stick");
+  const jumpButton = document.getElementById("jump-button");
+  const joystickLabel = document.getElementById("joystick-label");
   const BABYLON = window.BABYLON;
 
   let engine;
@@ -22,6 +24,10 @@
   let pinchDistance = 0;
   let lastFrame = performance.now();
   let mode = "editor";
+  let playerGroundY = 0;
+  let verticalVelocity = 0;
+  let grounded = true;
+  let clientCameraDistance = 8;
   const keys = new Set();
 
   function log(message, type = "info") {
@@ -39,6 +45,8 @@
     modeLabel.classList.toggle("client", client);
     runButton.hidden = client;
     stopButton.hidden = !client;
+    jumpButton.hidden = !client;
+    joystickLabel.textContent = client ? "Mover" : "Mover / voar";
     log(client ? "Modo Client iniciado." : "Modo Editor restaurado.");
   }
 
@@ -103,6 +111,36 @@
       if (event.pointerId === joystickPointer) resetJoystick();
     });
     joystick.addEventListener("pointercancel", resetJoystick);
+  }
+
+  function movePlayer(deltaSeconds) {
+    if (!playerRoot) return;
+    const forwardInput = -joystickVector.y + (keys.has("KeyW") ? 1 : 0) - (keys.has("KeyS") ? 1 : 0);
+    const sideInput = joystickVector.x + (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
+    const yaw = camera.rotation.y;
+    const forward = new BABYLON.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const right = new BABYLON.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const movement = forward.scale(forwardInput).add(right.scale(sideInput));
+    if (movement.lengthSquared() > 1) movement.normalize();
+    playerRoot.position.addInPlace(movement.scale(7 * deltaSeconds));
+    verticalVelocity -= 22 * deltaSeconds;
+    playerRoot.position.y += verticalVelocity * deltaSeconds;
+    if (playerRoot.position.y <= playerGroundY) {
+      playerRoot.position.y = playerGroundY;
+      verticalVelocity = 0;
+      grounded = true;
+    }
+    const target = playerRoot.position.add(new BABYLON.Vector3(0, 2.2, 0));
+    const offset = new BABYLON.Vector3(Math.sin(yaw) * clientCameraDistance, 3.2, -Math.cos(yaw) * clientCameraDistance);
+    camera.position.copyFrom(target.add(offset));
+    camera.setTarget(target);
+  }
+
+  function jump() {
+    if (mode === "client" && grounded && playerRoot) {
+      verticalVelocity = 8.5;
+      grounded = false;
+    }
   }
 
   function moveCamera(deltaSeconds) {
@@ -225,7 +263,7 @@
       }
       if (!Number.isFinite(minY)) minY = 0;
       if (!Number.isFinite(maxY)) maxY = 6;
-      playerRoot.position.y = -minY;
+      playerRoot.position.y = -minY;\n      playerGroundY = playerRoot.position.y;\n      verticalVelocity = 0;\n      grounded = true;
       addPlayerTag(playerRoot, maxY - minY + 1);
       const idle = animationGroups.find(group => /idle|stand/i.test(group.name)) || animationGroups[0];
       if (idle) {
@@ -299,6 +337,8 @@
   });
   runButton.addEventListener("click", startClient);
   stopButton.addEventListener("click", stopClient);
+  jumpButton.addEventListener("pointerdown", event => { event.preventDefault(); jump(); });
+  window.addEventListener("keydown", event => { if (event.code === "Space" && mode === "client") jump(); });
   window.addEventListener("keydown", event => {
     keys.add(event.code);
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) event.preventDefault();
