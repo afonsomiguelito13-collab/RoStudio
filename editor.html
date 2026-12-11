@@ -67,6 +67,35 @@
       color: rgba(255,255,255,.8); font-size: 10px; pointer-events: none;
     }
     .console.open ~ .status { display: none; }
+    .tool-button.icon { min-width: 34px; padding: 0 9px; font-size: 17px; }
+    .side-panel { position:absolute; z-index:6; top:58px; right:0; bottom:0; width:min(290px,82vw); display:none; flex-direction:column; background:#171717; border-left:1px solid #383838; }
+    .side-panel.open { display:flex; }
+    .panel-head { min-height:42px; display:flex; align-items:center; justify-content:space-between; padding:0 12px; border-bottom:1px solid #333; font-size:12px; font-weight:700; }
+    .panel-actions { display:flex; gap:5px; }
+    .mini-button { border:1px solid #414141; border-radius:5px; background:#222; color:#eee; padding:5px 8px; font-size:11px; }
+    .tree { overflow:auto; flex:1; padding:8px; font-size:12px; }
+    .tree-row { display:flex; align-items:center; gap:7px; width:100%; padding:6px 7px; border:0; border-radius:4px; background:transparent; color:#ddd; text-align:left; font:inherit; }
+    .tree-row.selected { background:#263b60; color:#fff; }
+    .tree-row .tree-indent { display:inline-block; width:calc(var(--depth) * 13px); flex:none; }
+    .tree-row .tree-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .properties { position:absolute; z-index:6; left:0; right:0; bottom:0; max-height:44vh; display:none; flex-direction:column; background:#171717; border-top:1px solid #383838; }
+    .properties.open { display:flex; }
+    .property-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px 12px; overflow:auto; padding:12px; }
+    .property-field { display:flex; flex-direction:column; gap:4px; min-width:0; color:#aaa; font-size:10px; }
+    .property-field input,.property-field select { width:100%; min-width:0; height:30px; border:1px solid #414141; border-radius:5px; background:#222; color:#eee; padding:0 7px; font:12px "DM Sans",sans-serif; }
+    .settings-dialog { position:absolute; z-index:8; inset:0; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(0,0,0,.62); }
+    .settings-dialog.open { display:flex; }
+    .settings-card { width:min(420px,100%); padding:18px; background:#191919; border:1px solid #414141; border-radius:9px; }
+    .settings-card h2 { margin:0 0 16px; font:700 17px "Manrope",sans-serif; }
+    .settings-card label { display:flex; flex-direction:column; gap:6px; margin:12px 0; color:#aaa; font-size:11px; }
+    .settings-card input,.settings-card textarea { width:100%; border:1px solid #414141; border-radius:6px; padding:9px; background:#222; color:#fff; font:13px "DM Sans",sans-serif; }
+    .settings-card textarea { min-height:82px; resize:vertical; }
+    .settings-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+    @media (max-width:600px) {
+      .side-panel { top:52px; }
+      .properties { max-height:42vh; }
+      .property-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
     @media (max-width: 600px) {
       .topbar { height: 52px; padding: 0 11px; gap: 10px; }
       #viewport { top: 52px; }
@@ -89,6 +118,8 @@
     <span class="mode" id="mode-label">Editor</span>
     <div class="actions">
       <button class="tool-button" id="console-button" type="button">Console</button>
+      <button class="tool-button icon" id="settings-button" type="button" aria-label="Game Settings">|||</button>
+      <button class="tool-button icon" id="explorer-button" type="button" aria-label="Explorer">|||</button>
       <button class="tool-button primary" id="run-button" type="button">Run</button>
       <button class="tool-button stop" id="stop-button" type="button" hidden>Parar</button>
     </div>
@@ -105,6 +136,22 @@
       <div class="console-output" id="console-output"></div>
     </section>
     <div class="status" id="render-status">A iniciar motor…</div>
+    <aside class="side-panel" id="explorer-panel">
+      <div class="panel-head"><span>Explorer</span><div class="panel-actions"><button class="mini-button" id="add-object" type="button">+</button><button class="mini-button" id="close-explorer" type="button">×</button></div></div>
+      <div class="tree" id="explorer-tree"></div>
+    </aside>
+    <section class="properties" id="properties-panel">
+      <div class="panel-head"><span id="properties-title">Properties</span><button class="mini-button" id="close-properties" type="button">×</button></div>
+      <div class="property-list" id="property-list"></div>
+    </section>
+    <div class="settings-dialog" id="settings-dialog">
+      <div class="settings-card">
+        <h2>Game Settings</h2>
+        <label>Nome<input id="game-name" maxlength="80" value="Untitled Experience"></label>
+        <label>Descrição<textarea id="game-description" maxlength="1000"></textarea></label>
+        <div class="settings-actions"><button class="tool-button" id="cancel-settings" type="button">Cancelar</button><button class="tool-button primary" id="save-settings" type="button">Salvar</button></div>
+      </div>
+    </div>
   </main>
   <script src="https://cdn.babylonjs.com/babylon.js"></script>
   <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
