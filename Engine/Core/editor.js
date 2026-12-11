@@ -39,7 +39,7 @@
   let pinchDistance = 0;
   let lastFrame = performance.now();
   let mode = "editor";
-  let playerGroundY = 0;
+  const GRAVITY = 22;
   let verticalVelocity = 0;
   let grounded = true;
   let clientCameraDistance = 8;
@@ -180,7 +180,7 @@
       const mesh = item.mesh;
       if (mesh.metadata?.anchored !== false || !mesh.checkCollisions) continue;
       let velocity = physicsVelocities.get(item.id) || 0;
-      velocity = Math.max(velocity - 22 * deltaSeconds, -80);
+      velocity = Math.max(velocity - GRAVITY * deltaSeconds, -80);
       const previousY = mesh.position.y;
       mesh.moveWithCollisions(new BABYLON.Vector3(0, velocity * deltaSeconds, 0));
       if (velocity < 0 && mesh.position.y > previousY + velocity * deltaSeconds + 0.001) velocity = 0;
@@ -200,7 +200,7 @@
     if (movement.lengthSquared() > 1) movement.normalize();
     if (moving) playerRoot.rotation.y = Math.atan2(movement.x, movement.z);
     playerCollider.moveWithCollisions(movement.scale(WalkSpeed * deltaSeconds));
-    verticalVelocity = Math.max(verticalVelocity - 22 * deltaSeconds, -80);
+    verticalVelocity = Math.max(verticalVelocity - GRAVITY * deltaSeconds, -80);
     const previousY = playerCollider.position.y;
     const verticalStep = verticalVelocity * deltaSeconds;
     playerCollider.moveWithCollisions(new BABYLON.Vector3(0, verticalStep, 0));
@@ -298,7 +298,6 @@
     camera.touchAngularSensibility = 3200;
     camera.attachControl(canvas, true);
     scene.collisionsEnabled = true;
-    scene.gravity = new BABYLON.Vector3(0, -22, 0);
     gizmoManager = new BABYLON.GizmoManager(scene);
     gizmoManager.usePointerToAttachGizmos = false;
     gizmoManager.positionGizmoEnabled = true;
@@ -415,7 +414,6 @@
       playerCollider.position.set(0, 3.1, 0);
       playerRoot.parent = playerCollider;
       playerRoot.position.y = -2.6 - minY * modelScale;
-      playerGroundY = 0.5;
       verticalVelocity = 0;
       grounded = true;
       addPlayerTag(playerRoot, 5.2 + 0.65);
