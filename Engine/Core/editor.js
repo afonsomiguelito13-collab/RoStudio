@@ -339,8 +339,10 @@
     gizmoManager.usePointerToAttachGizmos = false;
     gizmoManager.positionGizmoEnabled = true;
     gizmoManager.scaleGizmoEnabled = true;
+    gizmoManager.rotationGizmoEnabled = true;
+    const rotationGizmo = gizmoManager.gizmos.rotationGizmo;
+    if (rotationGizmo) rotationGizmo.scaleRatio = 1.15;
     gizmoManager.rotationGizmoEnabled = false;
-    gizmoManager.gizmos.rotationGizmo.scaleRatio = 1.15;
     gizmoManager.gizmos.positionGizmo.scaleRatio = 1.55;
     gizmoManager.gizmos.scaleGizmo.scaleRatio = 1.35;
     gizmoManager.gizmos.positionGizmo.onDragEndObservable.add(syncTransformProperties);
@@ -863,7 +865,7 @@
     renderProperties(null);
   }
 
-  function saveProject() {
+  function saveProject(downloadFile = true) {
     const payload = {
       format: "RoStudioPlace",
       formatVersion: 1,
@@ -872,14 +874,16 @@
       savedAt: new Date().toISOString()
     };
     localStorage.setItem("rostudio-project", JSON.stringify(payload));
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = (gameSettings.name || "RoStudio").replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\s+/g, "-") + ".rbxl";
-    link.click();
-    URL.revokeObjectURL(url);
-    log("Projeto guardado localmente e exportado como .rbxl.");
+    if (downloadFile) {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = (gameSettings.name || "RoStudio").replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\\s+/g, "-") + ".rbxl";
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+    log(downloadFile ? "Projeto guardado e exportado como .rbxl." : "Projeto guardado localmente.");
   }
 
   function loadLocalProject() {
@@ -958,6 +962,11 @@
   document.getElementById("close-explorer").addEventListener("click", () => document.getElementById("explorer-panel").classList.remove("open"));
   document.getElementById("close-properties").addEventListener("click", () => document.getElementById("properties-panel").classList.remove("open"));
   document.getElementById("save-project").addEventListener("click", saveProject);
+  document.getElementById("exit-editor").addEventListener("click", () => {
+    if (mode === "client") stopClient();
+    saveProject(false);
+    window.location.href = "start.html";
+  });
   document.getElementById("rename-object").addEventListener("click", renameSelected);
   document.getElementById("delete-object").addEventListener("click", deleteSelected);
   const addMenu = document.getElementById("add-menu");
