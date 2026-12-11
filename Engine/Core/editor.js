@@ -15,6 +15,8 @@
   let engine;
   let scene;
   let camera;
+  let gizmoManager = null;
+  let transformMode = "move";
   let playerRoot;
   let baseplateMesh = null;
   let skyboxMesh = null;
@@ -64,12 +66,23 @@
   }
 
   function makeBaseplate() {
-    const ground = BABYLON.MeshBuilder.CreateGround("Baseplate", {
+    const ground = BABYLON.MeshBuilder.CreateBox("Baseplate", {
+      width: 256, height: 1, depth: 256
+    }, scene);
+    const bodyMaterial = new BABYLON.StandardMaterial("BaseplateSidesMaterial", scene);
+    bodyMaterial.diffuseColor = new BABYLON.Color3(0.42, 0.42, 0.42);
+    bodyMaterial.specularColor = BABYLON.Color3.Black();
+    ground.material = bodyMaterial;
+
+    const top = BABYLON.MeshBuilder.CreateGround("BaseplateTexture", {
       width: 256, height: 256, subdivisions: 1
     }, scene);
-    const material = new BABYLON.StandardMaterial("BaseplateMaterial", scene);
-    material.diffuseColor = BABYLON.Color3.White();
-    material.specularColor = BABYLON.Color3.Black();
+    top.parent = ground;
+    top.position.y = 0.501;
+    top.isPickable = false;
+    const topMaterial = new BABYLON.StandardMaterial("BaseplateTextureMaterial", scene);
+    topMaterial.diffuseColor = BABYLON.Color3.White();
+    topMaterial.specularColor = BABYLON.Color3.Black();
     const texture = new BABYLON.Texture(BASEPLATE_TEXTURE, scene, false, false, BABYLON.Texture.TRILINEAR_SAMPLINGMODE,
       () => log("Textura do Baseplate carregada."),
       () => log("Não foi possível carregar a textura do Baseplate.", "error"));
@@ -77,8 +90,9 @@
     texture.vScale = 32;
     texture.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
     texture.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
-    material.diffuseTexture = texture;
-    ground.material = material;
+    topMaterial.diffuseTexture = texture;
+    top.material = topMaterial;
+
     ground.isPickable = true;
     ground.checkCollisions = true;
     ground.metadata = { anchored: true, cantouch: true, canquery: true };
@@ -266,6 +280,13 @@
     camera.angularSensibility = 3200;
     camera.touchAngularSensibility = 3200;
     camera.attachControl(canvas, true);
+    gizmoManager = new BABYLON.GizmoManager(scene);
+    gizmoManager.usePointerToAttachGizmos = false;
+    gizmoManager.positionGizmoEnabled = false;
+    gizmoManager.scaleGizmoEnabled = false;
+    gizmoManager.rotationGizmoEnabled = false;
+    gizmoManager.gizmos.positionGizmo.onDragEndObservable.add(syncTransformProperties);
+    gizmoManager.gizmos.scaleGizmo.onDragEndObservable.add(syncTransformProperties);
     camera.keysUp = [];
     camera.keysDown = [];
     camera.keysLeft = [];
@@ -404,6 +425,7 @@
       );
       camera.setTarget(playerRoot.position.add(new BABYLON.Vector3(0, 2.2, 0)));
       setMode("client");
+      updateTransformGizmo();
       status.textContent = "Client | R6";
     } catch (error) {
       log("Falha ao carregar o personagem: " + (error.message || error), "error");
@@ -457,6 +479,7 @@
     camera.position.set(0, 13, -24);
     camera.setTarget(new BABYLON.Vector3(0, 2, 0));
     setMode("editor");
+    updateTransformGizmo();
     status.textContent = "Baseplate | " + (engine.constructor.name.includes("WebGPU") ? "WebGPU" : "WebGL");
   }
 
@@ -532,6 +555,35 @@
     selectedObjectId = id;
     const item = objectStore.get(id);
     renderExplorer();
+    renderProperties(item);
+    updateTransformGizmo();
+  }
+
+  function updateTransformGizmo() {
+    if (!gizmoManager || mode !== "editor") return;
+    const item = objectStore.get(selectedObjectId);
+    const mesh = item?.mesh && !item.mesh.isDisposed() ? item.mesh : null;
+    const canTransform = Boolean(mesh && item.className === "Part");
+    document.getElementById("move-tool").disabled = !canTransform;
+    document.getElementById("size-tool").disabled = !canTransform;
+    gizmoManager.positionGizmoEnabled = canTransform && transformMode === "move";
+    gizmoManager.scaleGizmoEnabled = canTransform && transformMode === "size";
+    gizmoManager.rotationGizmoEnabled = false;
+    gizmoManager.boundingBoxGizmoEnabled = false;
+    gizmoManager.attachToMesh(canTransform ? mesh : null);
+    document.getElementById("move-tool").classList.toggle("active", transformMode === "move");
+    document.getElementById("size-tool").classList.toggle("active", transformMode === "size");
+  }
+
+  function syncTransformProperties() {
+    const item = objectStore.get(selectedObjectId);
+    if (!item?.mesh) return;
+    const mesh = item.mesh;
+    const size = item.id === "baseplate"
+      ? [256 * mesh.scaling.x, mesh.scaling.y, 256 * mesh.scaling.z]
+      : [2 * mesh.scaling.x, 2 * mesh.scaling.y, 2 * mesh.scaling.z];
+    item.properties.Position = [mesh.position.x, mesh.position.y, mesh.position.z].map(v => Number(v.toFixed(2))).join(", ");
+    item.properties.Size = size.map(v => Number(v.toFixed(2))).join(", ");
     renderProperties(item);
   }
 
@@ -675,7 +727,7 @@
     if (key === "Size") {
       const values = value.split(",").map(Number);
       if (values.length === 3 && values.every(Number.isFinite)) {
-        if (item.id === "baseplate") mesh.scaling.set(values[0] / 256, 1, values[2] / 256);
+        if (item.id === "baseplate") mesh.scaling.set(values[0] / 256, values[1], values[2] / 256);
         else mesh.scaling.set(values[0] / 2, values[1] / 2, values[2] / 2);
       }
     }
@@ -786,6 +838,14 @@
     }
   }
 
+  document.getElementById("move-tool").addEventListener("click", () => {
+    transformMode = "move";
+    updateTransformGizmo();
+  });
+  document.getElementById("size-tool").addEventListener("click", () => {
+    transformMode = "size";
+    updateTransformGizmo();
+  });
   document.getElementById("console-button").addEventListener("click", () => {
     consolePanel.classList.toggle("open");
   });
