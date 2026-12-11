@@ -40,7 +40,7 @@
   let grounded = true;
   let clientCameraDistance = 8;
   let clientCameraYaw = 0;
-  let clientCameraPitch = 0.18;
+  let clientCameraPitch = 0.32;
   const keys = new Set();
 
   function log(message, type = "info") {
@@ -178,7 +178,12 @@
     }
     updatePlayerAnimation(moving);
     const target = playerRoot.position.add(new BABYLON.Vector3(0, 2.2, 0));
-    const offset = new BABYLON.Vector3(Math.sin(yaw) * clientCameraDistance, 2.2 + clientCameraPitch * 5, -Math.cos(yaw) * clientCameraDistance);
+    const horizontalDistance = Math.cos(clientCameraPitch) * clientCameraDistance;
+    const offset = new BABYLON.Vector3(
+      Math.sin(yaw) * horizontalDistance,
+      Math.sin(clientCameraPitch) * clientCameraDistance,
+      -Math.cos(yaw) * horizontalDistance
+    );
     camera.position.copyFrom(target.add(offset));
     camera.setTarget(target);
   }
@@ -189,19 +194,12 @@
   function playPlayerAnimation(pattern, loop = true) {
     const next = animationGroups.find(group => pattern.test(group.name));
     if (!next || next === activeAnimation) return;
-    if (activeAnimation) {
-      activeAnimation.stop();
-      activeAnimation.reset();
-    }
     for (const group of animationGroups) {
-      if (group !== next && group.isPlaying) {
-        group.stop();
-        group.reset();
-      }
+      group.stop();
+      group.reset();
     }
-    next.reset();
     activeAnimation = next;
-    next.start(loop);
+    next.start(loop, 1, next.from, next.to);
     log("Animação ativa: " + next.name);
   }
 
@@ -314,7 +312,7 @@
       if (mode !== "client") return;
       if (touchPoints.size === 1) {
         clientCameraYaw -= dx * 0.006;
-        clientCameraPitch = Math.max(-0.15, Math.min(0.85, clientCameraPitch + dy * 0.004));
+        clientCameraPitch = BABYLON.Scalar.Clamp(clientCameraPitch + dy * 0.004, -0.75, 1.05);
       } else if (touchPoints.size === 2) {
         const points = [...touchPoints.values()];
         const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
@@ -394,10 +392,16 @@
         log("Animação encontrada: " + (group.name || "Sem nome"));
       }
       clientCameraYaw = 0;
-      clientCameraPitch = 0.18;
+      clientCameraPitch = 0.32;
       clientCameraDistance = 8;
       camera.detachControl();
-      camera.position.set(0, playerRoot.position.y + 4.4, playerRoot.position.z - clientCameraDistance);
+      const target = playerRoot.position.add(new BABYLON.Vector3(0, 2.2, 0));
+      const horizontalDistance = Math.cos(clientCameraPitch) * clientCameraDistance;
+      camera.position.set(
+        Math.sin(clientCameraYaw) * horizontalDistance,
+        target.y + Math.sin(clientCameraPitch) * clientCameraDistance,
+        target.z - Math.cos(clientCameraPitch) * clientCameraDistance
+      );
       camera.setTarget(playerRoot.position.add(new BABYLON.Vector3(0, 2.2, 0)));
       setMode("client");
       status.textContent = "Client | R6";
@@ -580,23 +584,40 @@
           input.append(option);
         }
         input.value = item.parentId || "";
+      } else if (type === "material") {
+        input = document.createElement("select");
+        for (const value of ["Plastic", "SmoothPlastic", "Concrete", "Wood", "Metal", "Grass", "Glass", "Neon"]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = value;
+          input.append(option);
+        }
+        input.value = item.properties[key] || "Plastic";
       } else {
         input = document.createElement("input");
         input.type = type === "color" ? "color" : "text";
         input.value = key === "Name" ? item.name : String(item.properties[key] ?? "");
         if (type === "number") input.type = "number";
       }
-      input.addEventListener("change", () => {
-        if (key === "Name") item.name = input.value.trim() || item.name;
-        else if (key === "Parent") {
-          if (input.value && !isDescendant(input.value, item.id)) item.parentId = input.value;
+      const update = () => {
+        if (key === "Name") {
+          item.name = input.value.trim() || item.name;
+          if (item.mesh) item.mesh.name = item.name;
+        } else if (key === "Parent") {
+          if (input.value && !isDescendant(input.value, item.id)) {
+            item.parentId = input.value;
+            const parent = objectStore.get(input.value);
+            if (item.mesh) item.mesh.parent = parent?.mesh || null;
+          }
         } else {
           item.properties[key] = type === "boolean" ? input.value === "true" : input.value;
           applyProperty(item, key, item.properties[key]);
         }
         renderExplorer();
         title.textContent = item.name + "  ·  " + item.className;
-      });
+      };
+      input.addEventListener("change", update);
+      if (type === "color" || type === "number" || type === "vector") input.addEventListener("input", update);
       field.append(input);
       list.append(field);
     }
@@ -619,12 +640,34 @@
     const mesh = item.mesh;
     if (!mesh || mesh.isDisposed()) return;
     if (key === "Color" && mesh.material) mesh.material.diffuseColor = BABYLON.Color3.FromHexString(value);
-    if (key === "Anchored" || key === "CanTouch" || key === "CanQuery") mesh.metadata = { ...(mesh.metadata || {}), [key.toLowerCase()]: value };
+    if (key === "Anchored") mesh.metadata = { ...(mesh.metadata || {}), anchored: value };
+    if (key === "CanTouch") mesh.metadata = { ...(mesh.metadata || {}), cantouch: value };
+    if (key === "CanQuery") {
+      mesh.metadata = { ...(mesh.metadata || {}), canquery: value };
+      mesh.isPickable = value;
+    }
     if (key === "CanCollide") {
       mesh.checkCollisions = value;
       scene.collisionsEnabled = true;
     }
-    if (key === "Transparency") mesh.visibility = 1 - Number(value);
+    if (key === "Transparency" && mesh.material) mesh.material.alpha = 1 - BABYLON.Scalar.Clamp(Number(value), 0, 1);
+    if (key === "Material" && mesh.material) {
+      const presets = {
+        Plastic: { specular: 0.25, emissive: 0 },
+        SmoothPlastic: { specular: 0.08, emissive: 0 },
+        Concrete: { specular: 0.04, emissive: 0 },
+        Wood: { specular: 0.12, emissive: 0 },
+        Metal: { specular: 0.8, emissive: 0 },
+        Grass: { specular: 0.02, emissive: 0 },
+        Glass: { specular: 0.95, emissive: 0, alpha: 0.35 },
+        Neon: { specular: 0.1, emissive: 0.8 }
+      };
+      const preset = presets[value] || presets.Plastic;
+      mesh.material.specularColor = new BABYLON.Color3(preset.specular, preset.specular, preset.specular);
+      mesh.material.emissiveColor = new BABYLON.Color3(preset.emissive, preset.emissive, preset.emissive);
+      mesh.material.alpha = preset.alpha ?? (1 - Number(item.properties.Transparency || 0));
+      mesh.visibility = 1;
+    }
     if (key === "Position") {
       const values = value.split(",").map(Number);
       if (values.length === 3 && values.every(Number.isFinite)) mesh.position.set(...values);
