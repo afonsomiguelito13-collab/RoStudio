@@ -42,6 +42,7 @@
   const GRAVITY = 22;
   let verticalVelocity = 0;
   let grounded = true;
+  let smoothedMove = null;
   let clientCameraDistance = 8;
   let clientCameraYaw = 0;
   let clientCameraPitch = 0.32;
@@ -212,12 +213,24 @@
     const yaw = clientCameraYaw;
     const forward = new BABYLON.Vector3(-Math.sin(yaw), 0, Math.cos(yaw));
     const right = new BABYLON.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
-    const movement = forward.scale(forwardInput).add(right.scale(sideInput));
-    const moving = movement.lengthSquared() > 0.001;
-    if (movement.lengthSquared() > 1) movement.normalize();
-    if (moving) playerRoot.rotation.y = Math.atan2(movement.x, movement.z);
+    const desiredMovement = forward.scale(forwardInput).add(right.scale(sideInput));
+    if (desiredMovement.lengthSquared() > 1) desiredMovement.normalize();
+    if (!smoothedMove) smoothedMove = BABYLON.Vector3.Zero();
+    const movementBlend = 1 - Math.exp(-10 * deltaSeconds);
+    smoothedMove = BABYLON.Vector3.Lerp(smoothedMove, desiredMovement, movementBlend);
+    if (smoothedMove.lengthSquared() < 0.0004 && desiredMovement.lengthSquared() === 0) {
+      smoothedMove.set(0, 0, 0);
+    }
+    const moving = smoothedMove.lengthSquared() > 0.001;
 
-    playerCollider.moveWithCollisions(movement.scale(WalkSpeed * deltaSeconds));
+    if (moving) {
+      const targetYaw = Math.atan2(smoothedMove.x, smoothedMove.z);
+      const currentYaw = playerRoot.rotation.y;
+      const yawDelta = Math.atan2(Math.sin(targetYaw - currentYaw), Math.cos(targetYaw - currentYaw));
+      playerRoot.rotation.y = currentYaw + yawDelta * (1 - Math.exp(-13 * deltaSeconds));
+    }
+
+    playerCollider.moveWithCollisions(smoothedMove.scale(WalkSpeed * deltaSeconds));
     if (verticalVelocity <= 0 && isPlayerSupported()) {
       grounded = true;
       verticalVelocity = 0;
@@ -409,6 +422,15 @@
       for (const mesh of importedMeshes) {
         mesh.isVisible = true;
         mesh.visibility = 1;
+        const material = mesh.material;
+        if (material?.getActiveTextures) {
+          for (const texture of material.getActiveTextures()) {
+            texture.anisotropicFilteringLevel = Math.min(8, engine.getCaps().maxAnisotropy || 1);
+            if (texture.updateSamplingMode) {
+              texture.updateSamplingMode(BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
+            }
+          }
+        }
       }
       playerRoot = new BABYLON.TransformNode("PlayerRoot", scene);
       const rootMesh = result.meshes.find(mesh => mesh.name === "__root__") || result.meshes[0];
@@ -440,7 +462,9 @@
       playerRoot.position.y = -2.6 - minY * modelScale;
       verticalVelocity = 0;
       grounded = true;
-      addPlayerTag(playerRoot, 5.2 + 0.65);
+      smoothedMove = BABYLON.Vector3.Zero();
+      addPlayerTag(playerRoot, 5.2);
+      smoothedMove = BABYLON.Vector3.Zero();
       activeAnimation = null;
       if (animationGroups.length) {
         playPlayerAnimation(/Idle2$/i);
@@ -491,7 +515,7 @@
     context.font = "bold 58px Arial";
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText("Player", 256, 74);
+    context.fillText("GUEST", 256, 74);
     texture.update();
     const material = new BABYLON.StandardMaterial("PlayerTagMaterial", scene);
     material.diffuseTexture = texture;
