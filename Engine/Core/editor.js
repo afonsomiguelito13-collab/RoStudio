@@ -192,8 +192,21 @@
     }
   }
 
+  function isPlayerSupported() {
+    if (!playerCollider || playerCollider.isDisposed()) return false;
+    const bottom = playerCollider.position.y - 2.6;
+    const origin = new BABYLON.Vector3(playerCollider.position.x, bottom + 0.14, playerCollider.position.z);
+    const ray = new BABYLON.Ray(origin, BABYLON.Vector3.Down(), 0.34);
+    const hit = scene.pickWithRay(ray, mesh =>
+      mesh !== playerCollider && mesh.checkCollisions && mesh.isEnabled()
+    );
+    if (!hit?.hit) return false;
+    const normal = hit.getNormal(true);
+    return Boolean(normal && normal.y > 0.45);
+  }
+
   function movePlayer(deltaSeconds) {
-    if (!playerRoot) return;
+    if (!playerRoot || !playerCollider) return;
     const forwardInput = -joystickVector.y + (keys.has("KeyW") ? 1 : 0) - (keys.has("KeyS") ? 1 : 0);
     const sideInput = joystickVector.x + (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
     const yaw = clientCameraYaw;
@@ -203,14 +216,21 @@
     const moving = movement.lengthSquared() > 0.001;
     if (movement.lengthSquared() > 1) movement.normalize();
     if (moving) playerRoot.rotation.y = Math.atan2(movement.x, movement.z);
+
     playerCollider.moveWithCollisions(movement.scale(WalkSpeed * deltaSeconds));
-    verticalVelocity = Math.max(verticalVelocity - GRAVITY * deltaSeconds, -80);
-    const previousY = playerCollider.position.y;
-    const verticalStep = verticalVelocity * deltaSeconds;
-    playerCollider.moveWithCollisions(new BABYLON.Vector3(0, verticalStep, 0));
-    const actualY = playerCollider.position.y - previousY;
-    grounded = verticalVelocity <= 0 && actualY > verticalStep + 0.001;
-    if (grounded) verticalVelocity = 0;
+    if (verticalVelocity <= 0 && isPlayerSupported()) {
+      grounded = true;
+      verticalVelocity = 0;
+    } else {
+      grounded = false;
+      verticalVelocity = Math.max(verticalVelocity - GRAVITY * deltaSeconds, -80);
+      playerCollider.moveWithCollisions(new BABYLON.Vector3(0, verticalVelocity * deltaSeconds, 0));
+      if (verticalVelocity <= 0 && isPlayerSupported()) {
+        grounded = true;
+        verticalVelocity = 0;
+      }
+    }
+
     updatePlayerAnimation(moving);
     const target = playerCollider.position.add(new BABYLON.Vector3(0, -0.4, 0));
     const horizontalDistance = Math.cos(clientCameraPitch) * clientCameraDistance;
