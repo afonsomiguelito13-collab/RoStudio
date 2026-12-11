@@ -199,7 +199,8 @@
       const now = performance.now();
       const delta = Math.min((now - lastFrame) / 1000, 0.05);
       lastFrame = now;
-      moveCamera(delta);
+      if (mode === "client") movePlayer(delta);
+      else moveCamera(delta);
       scene.render();
     });
     window.addEventListener("resize", () => engine.resize());
@@ -223,7 +224,9 @@
       const points = [...touchPoints.values()];
       const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
       const change = distance - pinchDistance;
-      camera.position.addInPlace(camera.getDirection(BABYLON.Vector3.Forward()).scale(change * 0.035));
+      const zoom = change * 0.035;
+      if (mode === "client") clientCameraDistance = BABYLON.Scalar.Clamp(clientCameraDistance - zoom, 3, 18);
+      else camera.position.addInPlace(camera.getDirection(BABYLON.Vector3.Forward()).scale(zoom));
       pinchDistance = distance;
     });
     const clearTouch = event => {
