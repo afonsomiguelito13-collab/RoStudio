@@ -70,7 +70,7 @@
     baseplateMesh = ground;
     registerObject({ id: "baseplate", name: "Baseplate", className: "Part", parentId: "Workspace", mesh: ground,
       properties: { Color: "#808080", Anchored: true, CanCollide: true, CanTouch: true, CanQuery: true,
-        Size: "256, 0, 256", Position: "0, 0, 0", Transparency: 0, Material: "Concrete" } });
+        Size: "256, 1, 256", Position: "0, 0, 0", Transparency: 0, Material: "Concrete" } });
   }
 
   function updateJoystick(event) {
@@ -505,8 +505,11 @@
     const mesh = item.mesh;
     if (!mesh || mesh.isDisposed()) return;
     if (key === "Color" && mesh.material) mesh.material.diffuseColor = BABYLON.Color3.FromHexString(value);
-    if (key === "Anchored") mesh.metadata = { ...(mesh.metadata || {}), anchored: value };
-    if (key === "CanCollide") mesh.checkCollisions = value;
+    if (key === "Anchored" || key === "CanTouch" || key === "CanQuery") mesh.metadata = { ...(mesh.metadata || {}), [key.toLowerCase()]: value };
+    if (key === "CanCollide") {
+      mesh.checkCollisions = value;
+      scene.collisionsEnabled = true;
+    }
     if (key === "Transparency") mesh.visibility = 1 - Number(value);
     if (key === "Position") {
       const values = value.split(",").map(Number);
@@ -514,7 +517,10 @@
     }
     if (key === "Size") {
       const values = value.split(",").map(Number);
-      if (values.length === 3 && values.every(Number.isFinite)) mesh.scaling.set(values[0] / 2, values[1] / 2, values[2] / 2);
+      if (values.length === 3 && values.every(Number.isFinite)) {
+        if (item.id === "baseplate") mesh.scaling.set(values[0] / 256, 1, values[2] / 256);
+        else mesh.scaling.set(values[0] / 2, values[1] / 2, values[2] / 2);
+      }
     }
   }
 
@@ -651,6 +657,9 @@
   document.getElementById("explorer-button").addEventListener("click", () => document.getElementById("explorer-panel").classList.toggle("open"));
   document.getElementById("close-explorer").addEventListener("click", () => document.getElementById("explorer-panel").classList.remove("open"));
   document.getElementById("close-properties").addEventListener("click", () => document.getElementById("properties-panel").classList.remove("open"));
+  document.getElementById("save-project").addEventListener("click", saveProject);
+  document.getElementById("rename-object").addEventListener("click", renameSelected);
+  document.getElementById("delete-object").addEventListener("click", deleteSelected);
   document.getElementById("add-object").addEventListener("click", () => {
     const type = prompt("Criar objeto: Part, Model, Script, LocalScript, Weld ou WeldConstraint");
     const allowed = ["Part","Model","Script","LocalScript","Weld","WeldConstraint"];
