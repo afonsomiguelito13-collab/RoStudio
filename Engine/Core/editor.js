@@ -198,15 +198,15 @@
 
   function updatePlayerAnimation(moving) {
     if (verticalVelocity > 0.5) {
-      playPlayerAnimation(/\\|Jump$/i, false);
+      playPlayerAnimation(/Jump$/i, false);
     } else if (verticalVelocity < -0.5 && !grounded) {
-      playPlayerAnimation(/\\|Fall$/i);
+      playPlayerAnimation(/Fall$/i);
     } else if (!grounded) {
-      playPlayerAnimation(/\\|Jump$/i, false);
+      playPlayerAnimation(/Jump$/i, false);
     } else if (moving) {
-      playPlayerAnimation(keys.has("ShiftLeft") ? /\\|RunAnim$/i : /\\|WalkAnim$/i);
+      playPlayerAnimation(keys.has("ShiftLeft") ? /RunAnim$/i : /WalkAnim$/i);
     } else {
-      playPlayerAnimation(/\\|Idle$/i);
+      playPlayerAnimation(/Idle$/i);
     }
   }
 
@@ -374,7 +374,7 @@
       addPlayerTag(playerRoot, maxY - minY + 1);
       activeAnimation = null;
       if (animationGroups.length) {
-        playPlayerAnimation(/\\|Idle$/i);
+        playPlayerAnimation(/Idle$/i);
       } else {
         log("Modelo carregado sem grupos de animação.", "error");
       }
