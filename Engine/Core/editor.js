@@ -177,7 +177,7 @@
   async function createScene() {
     engine = await createEngine();
     scene = new BABYLON.Scene(engine);
-    scene.clearColor = BABYLON.Color4.FromHexString("#b8c2ccff");
+    scene.clearColor = BABYLON.Color4.FromHexString("#30343aff");
     camera = new BABYLON.FreeCamera("EditorCamera", new BABYLON.Vector3(0, 13, -24), scene);
     camera.setTarget(new BABYLON.Vector3(0, 2, 0));
     camera.minZ = 0.1;
