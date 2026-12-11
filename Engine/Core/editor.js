@@ -16,6 +16,12 @@
   let scene;
   let camera;
   let playerRoot;
+  let baseplateMesh = null;
+  let selectedObjectId = null;
+  let gameSettings = { name: "Untitled Experience", description: "" };
+  const objectStore = new Map();
+  const serviceIds = ["Workspace","ReplicatedStorage","ServerStorage","ServerScriptService","StarterGui","StarterPack","StarterPlayer","Lighting","Players"];
+  let objectSequence = 0;
   let importedMeshes = [];
   let animationGroups = [];
   let joystickPointer = null;
@@ -60,9 +66,11 @@
     material.diffuseColor = BABYLON.Color3.FromHexString("#808080");
     material.specularColor = BABYLON.Color3.Black();
     ground.material = material;
-    ground.isPickable = false;
-
-
+    ground.isPickable = true;
+    baseplateMesh = ground;
+    registerObject({ id: "baseplate", name: "Baseplate", className: "Part", parentId: "Workspace", mesh: ground,
+      properties: { Color: "#808080", Anchored: true, CanCollide: true, CanTouch: true, CanQuery: true,
+        Size: "256, 0, 256", Position: "0, 0, 0", Transparency: 0, Material: "Concrete" } });
   }
 
   function updateJoystick(event) {
@@ -360,6 +368,261 @@
     status.textContent = "Baseplate | " + (engine.constructor.name.includes("WebGPU") ? "WebGPU" : "WebGL");
   }
 
+
+  function registerObject(object) {
+    objectStore.set(object.id, object);
+    return object;
+  }
+
+  function initializeServices() {
+    for (const name of serviceIds) registerObject({ id: name, name, className: "Service", parentId: null, properties: {} });
+  }
+
+  function childrenOf(parentId) {
+    return [...objectStore.values()].filter(item => item.parentId === parentId);
+  }
+
+  function renderExplorer() {
+    const tree = document.getElementById("explorer-tree");
+    tree.replaceChildren();
+    const addRows = (parentId, depth) => {
+      for (const item of childrenOf(parentId)) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "tree-row" + (item.id === selectedObjectId ? " selected" : "");
+        row.style.setProperty("--depth", depth);
+        const indent = document.createElement("span");
+        indent.className = "tree-indent";
+        const icon = document.createElement("span");
+        icon.textContent = item.className === "Service" ? "▰" : item.className === "Part" ? "◼" : item.className === "Model" ? "▣" : item.className === "Script" ? "≡" : "◇";
+        const name = document.createElement("span");
+        name.className = "tree-name";
+        name.textContent = item.name;
+        row.append(indent, icon, name);
+        row.addEventListener("click", () => selectObject(item.id));
+        row.addEventListener("contextmenu", event => {
+          event.preventDefault();
+          selectObject(item.id);
+          const action = prompt("Escreve: rename ou delete");
+          if (action === "rename") renameSelected();
+          if (action === "delete") deleteSelected();
+        });
+        tree.append(row);
+        addRows(item.id, depth + 1);
+      }
+    };
+    addRows(null, 0);
+  }
+
+  function selectObject(id) {
+    selectedObjectId = id;
+    const item = objectStore.get(id);
+    renderExplorer();
+    renderProperties(item);
+  }
+
+  function propertyDefinitions(item) {
+    const common = { Name: "text", Parent: "parent" };
+    const types = {
+      Part: { Color: "color", Anchored: "boolean", CanCollide: "boolean", CanTouch: "boolean", CanQuery: "boolean", Size: "vector", Position: "vector", Transparency: "number", Material: "material" },
+      Script: { Enabled: "boolean", Runnable: "boolean" },
+      LocalScript: { Enabled: "boolean", Runnable: "boolean" },
+      Model: { PrimaryPart: "text" },
+      WeldConstraint: { Enabled: "boolean", Part0: "text", Part1: "text" },
+      Weld: { Enabled: "boolean", Part0: "text", Part1: "text", C0: "vector", C1: "vector" },
+      Service: {}
+    };
+    return { ...common, ...(types[item.className] || {}) };
+  }
+
+  function renderProperties(item) {
+    const panel = document.getElementById("properties-panel");
+    const list = document.getElementById("property-list");
+    const title = document.getElementById("properties-title");
+    list.replaceChildren();
+    if (!item) {
+      panel.classList.remove("open");
+      return;
+    }
+    panel.classList.add("open");
+    title.textContent = item.name + "  ·  " + item.className;
+    for (const [key, type] of Object.entries(propertyDefinitions(item))) {
+      const field = document.createElement("label");
+      field.className = "property-field";
+      field.textContent = key;
+      let input;
+      if (type === "boolean") {
+        input = document.createElement("select");
+        for (const value of ["true","false"]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = value;
+          input.append(option);
+        }
+        input.value = String(item.properties[key] ?? (key === "Enabled" || key === "Runnable" ? true : false));
+      } else if (type === "parent") {
+        input = document.createElement("select");
+        for (const candidate of objectStore.values()) {
+          if (candidate.id === item.id || candidate.className === "Part" && item.className === "Service") continue;
+          const option = document.createElement("option");
+          option.value = candidate.id;
+          option.textContent = candidate.name;
+          input.append(option);
+        }
+        input.value = item.parentId || "";
+      } else {
+        input = document.createElement("input");
+        input.type = type === "color" ? "color" : "text";
+        input.value = key === "Name" ? item.name : String(item.properties[key] ?? "");
+        if (type === "number") input.type = "number";
+      }
+      input.addEventListener("change", () => {
+        if (key === "Name") item.name = input.value.trim() || item.name;
+        else if (key === "Parent") {
+          if (input.value && !isDescendant(input.value, item.id)) item.parentId = input.value;
+        } else {
+          item.properties[key] = type === "boolean" ? input.value === "true" : input.value;
+          applyProperty(item, key, item.properties[key]);
+        }
+        renderExplorer();
+        title.textContent = item.name + "  ·  " + item.className;
+      });
+      field.append(input);
+      list.append(field);
+    }
+  }
+
+  function isDescendant(candidateId, itemId) {
+    let current = objectStore.get(candidateId);
+    while (current) {
+      if (current.id === itemId) return true;
+      current = objectStore.get(current.parentId);
+    }
+    return false;
+  }
+
+  function applyProperty(item, key, value) {
+    const mesh = item.mesh;
+    if (!mesh || mesh.isDisposed()) return;
+    if (key === "Color" && mesh.material) mesh.material.diffuseColor = BABYLON.Color3.FromHexString(value);
+    if (key === "Anchored") mesh.metadata = { ...(mesh.metadata || {}), anchored: value };
+    if (key === "CanCollide") mesh.checkCollisions = value;
+    if (key === "Transparency") mesh.visibility = 1 - Number(value);
+    if (key === "Position") {
+      const values = value.split(",").map(Number);
+      if (values.length === 3 && values.every(Number.isFinite)) mesh.position.set(...values);
+    }
+    if (key === "Size") {
+      const values = value.split(",").map(Number);
+      if (values.length === 3 && values.every(Number.isFinite)) mesh.scaling.set(values[0] / 2, values[1] / 2, values[2] / 2);
+    }
+  }
+
+  function createObject(className) {
+    const id = "object-" + (++objectSequence);
+    const parentId = "Workspace";
+    const object = { id, name: className, className, parentId, properties: {} };
+    if (className === "Part") {
+      const mesh = BABYLON.MeshBuilder.CreateBox(id, { size: 2 }, scene);
+      const material = new BABYLON.StandardMaterial(id + "-material", scene);
+      material.diffuseColor = new BABYLON.Color3(0.65, 0.65, 0.65);
+      mesh.material = material;
+      mesh.position.y = 1;
+      mesh.checkCollisions = true;
+      object.mesh = mesh;
+      object.properties = { Color: "#a6a6a6", Anchored: true, CanCollide: true, CanTouch: true, CanQuery: true,
+        Size: "2, 2, 2", Position: "0, 1, 0", Transparency: 0, Material: "Plastic" };
+    } else if (className === "Script" || className === "LocalScript") {
+      object.properties = { Enabled: true, Runnable: true };
+    } else if (className === "Model") {
+      object.properties = { PrimaryPart: "" };
+    } else if (className === "Weld" || className === "WeldConstraint") {
+      object.properties = { Enabled: true, Part0: "", Part1: "" };
+    }
+    registerObject(object);
+    selectObject(id);
+    log(className + " criado no Workspace.");
+  }
+
+  function renameSelected() {
+    const item = objectStore.get(selectedObjectId);
+    if (!item || item.className === "Service") return;
+    const name = prompt("Novo nome:", item.name);
+    if (name && name.trim()) {
+      item.name = name.trim();
+      if (item.mesh) item.mesh.name = item.name;
+      renderExplorer();
+      renderProperties(item);
+    }
+  }
+
+  function deleteSelected() {
+    const item = objectStore.get(selectedObjectId);
+    if (!item || item.className === "Service" || item.id === "baseplate") return;
+    for (const child of childrenOf(item.id)) {
+      selectedObjectId = child.id;
+      deleteSelected();
+    }
+    if (item.mesh && !item.mesh.isDisposed()) item.mesh.dispose();
+    objectStore.delete(item.id);
+    selectedObjectId = null;
+    renderExplorer();
+    renderProperties(null);
+  }
+
+  function saveProject() {
+    const payload = {
+      format: "RoStudioPlace",
+      formatVersion: 1,
+      game: gameSettings,
+      objects: [...objectStore.values()].map(({ id, name, className, parentId, properties }) => ({ id, name, className, parentId, properties })),
+      savedAt: new Date().toISOString()
+    };
+    localStorage.setItem("rostudio-project", JSON.stringify(payload));
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = (gameSettings.name || "RoStudio").replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\s+/g, "-") + ".rbxl";
+    link.click();
+    URL.revokeObjectURL(url);
+    log("Projeto guardado localmente e exportado como .rbxl.");
+  }
+
+  function loadLocalProject() {
+    try {
+      const raw = localStorage.getItem("rostudio-project");
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (data.format !== "RoStudioPlace" || data.formatVersion !== 1) return;
+      gameSettings = data.game || gameSettings;
+      for (const saved of data.objects || []) {
+        const existing = objectStore.get(saved.id);
+        if (existing) {
+          existing.name = saved.name;
+          existing.parentId = saved.parentId;
+          existing.properties = saved.properties || {};
+          if (existing.mesh) for (const [key, value] of Object.entries(existing.properties)) applyProperty(existing, key, value);
+        } else if (saved.className !== "Service") {
+          const item = { ...saved, mesh: null };
+          if (saved.className === "Part") {
+            const mesh = BABYLON.MeshBuilder.CreateBox(saved.id, { size: 2 }, scene);
+            const material = new BABYLON.StandardMaterial(saved.id + "-material", scene);
+            mesh.material = material;
+            item.mesh = mesh;
+            for (const [key, value] of Object.entries(item.properties)) applyProperty(item, key, value);
+          }
+          objectStore.set(item.id, item);
+        }
+      }
+      document.getElementById("game-name").value = gameSettings.name;
+      document.getElementById("game-description").value = gameSettings.description;
+      renderExplorer();
+    } catch (error) {
+      log("Não foi possível carregar o projeto local: " + error.message, "error");
+    }
+  }
+
   document.getElementById("console-button").addEventListener("click", () => {
     consolePanel.classList.toggle("open");
   });
@@ -375,7 +638,32 @@
   window.addEventListener("blur", () => { keys.clear(); resetJoystick(); });
   bindJoystick();
 
-  createScene().catch(error => {
+  initializeServices();
+  document.getElementById("settings-button").addEventListener("click", () => document.getElementById("settings-dialog").classList.add("open"));
+  document.getElementById("cancel-settings").addEventListener("click", () => document.getElementById("settings-dialog").classList.remove("open"));
+  document.getElementById("save-settings").addEventListener("click", () => {
+    gameSettings.name = document.getElementById("game-name").value.trim() || "Untitled Experience";
+    gameSettings.description = document.getElementById("game-description").value;
+    localStorage.setItem("rostudio-game-settings", JSON.stringify(gameSettings));
+    document.getElementById("settings-dialog").classList.remove("open");
+    saveProject();
+  });
+  document.getElementById("explorer-button").addEventListener("click", () => document.getElementById("explorer-panel").classList.toggle("open"));
+  document.getElementById("close-explorer").addEventListener("click", () => document.getElementById("explorer-panel").classList.remove("open"));
+  document.getElementById("close-properties").addEventListener("click", () => document.getElementById("properties-panel").classList.remove("open"));
+  document.getElementById("add-object").addEventListener("click", () => {
+    const type = prompt("Criar objeto: Part, Model, Script, LocalScript, Weld ou WeldConstraint");
+    const allowed = ["Part","Model","Script","LocalScript","Weld","WeldConstraint"];
+    if (allowed.includes(type)) createObject(type);
+  });
+  createScene().then(() => {
+    loadLocalProject();
+    renderExplorer();
+    const savedSettings = localStorage.getItem("rostudio-game-settings");
+    if (savedSettings) {
+      try { gameSettings = { ...gameSettings, ...JSON.parse(savedSettings) }; } catch {}
+    }
+  }).catch(error => {
     status.textContent = "Erro ao iniciar o motor";
     log("Falha ao iniciar Babylon.js: " + (error.message || error), "error");
     console.error(error);
