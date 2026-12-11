@@ -18,7 +18,9 @@
   let gizmoManager = null;
   let transformMode = "move";
   let playerRoot;
+  let playerCollider = null;
   let baseplateMesh = null;
+  const physicsVelocities = new Map();
   let skyboxMesh = null;
   let ambientLight = null;
   let sunLight = null;
@@ -60,6 +62,7 @@
     modeLabel.classList.toggle("client", client);
     runButton.hidden = client;
     stopButton.hidden = !client;
+    document.body.classList.toggle("client-mode", client);
     jumpButton.hidden = !client;
     joystickLabel.textContent = client ? "Mover" : "Mover / voar";
     log(client ? "Modo Client iniciado." : "Modo Editor restaurado.");
@@ -171,6 +174,20 @@
     joystick.addEventListener("pointercancel", resetJoystick);
   }
 
+  function stepPartPhysics(deltaSeconds) {
+    for (const item of objectStore.values()) {
+      if (item.className !== "Part" || item.id === "baseplate" || !item.mesh || item.mesh.isDisposed()) continue;
+      const mesh = item.mesh;
+      if (mesh.metadata?.anchored !== false || !mesh.checkCollisions) continue;
+      let velocity = physicsVelocities.get(item.id) || 0;
+      velocity = Math.max(velocity - 22 * deltaSeconds, -80);
+      const previousY = mesh.position.y;
+      mesh.moveWithCollisions(new BABYLON.Vector3(0, velocity * deltaSeconds, 0));
+      if (velocity < 0 && mesh.position.y > previousY + velocity * deltaSeconds + 0.001) velocity = 0;
+      physicsVelocities.set(item.id, velocity);
+    }
+  }
+
   function movePlayer(deltaSeconds) {
     if (!playerRoot) return;
     const forwardInput = -joystickVector.y + (keys.has("KeyW") ? 1 : 0) - (keys.has("KeyS") ? 1 : 0);
@@ -182,16 +199,16 @@
     const moving = movement.lengthSquared() > 0.001;
     if (movement.lengthSquared() > 1) movement.normalize();
     if (moving) playerRoot.rotation.y = Math.atan2(movement.x, movement.z);
-    playerRoot.position.addInPlace(movement.scale(WalkSpeed * deltaSeconds));
-    verticalVelocity -= 22 * deltaSeconds;
-    playerRoot.position.y += verticalVelocity * deltaSeconds;
-    if (playerRoot.position.y <= playerGroundY) {
-      playerRoot.position.y = playerGroundY;
-      verticalVelocity = 0;
-      grounded = true;
-    }
+    playerCollider.moveWithCollisions(movement.scale(WalkSpeed * deltaSeconds));
+    verticalVelocity = Math.max(verticalVelocity - 22 * deltaSeconds, -80);
+    const previousY = playerCollider.position.y;
+    const verticalStep = verticalVelocity * deltaSeconds;
+    playerCollider.moveWithCollisions(new BABYLON.Vector3(0, verticalStep, 0));
+    const actualY = playerCollider.position.y - previousY;
+    grounded = verticalVelocity <= 0 && actualY > verticalStep + 0.001;
+    if (grounded) verticalVelocity = 0;
     updatePlayerAnimation(moving);
-    const target = playerRoot.position.add(new BABYLON.Vector3(0, 2.2, 0));
+    const target = playerCollider.position.add(new BABYLON.Vector3(0, -0.4, 0));
     const horizontalDistance = Math.cos(clientCameraPitch) * clientCameraDistance;
     const offset = new BABYLON.Vector3(
       Math.sin(yaw) * horizontalDistance,
@@ -280,6 +297,8 @@
     camera.angularSensibility = 3200;
     camera.touchAngularSensibility = 3200;
     camera.attachControl(canvas, true);
+    scene.collisionsEnabled = true;
+    scene.gravity = new BABYLON.Vector3(0, -22, 0);
     gizmoManager = new BABYLON.GizmoManager(scene);
     gizmoManager.usePointerToAttachGizmos = false;
     gizmoManager.positionGizmoEnabled = true;
@@ -306,6 +325,7 @@
       lastFrame = now;
       if (mode === "client") movePlayer(delta);
       else moveCamera(delta);
+      stepPartPhysics(delta);
       scene.render();
     });
     window.addEventListener("resize", () => engine.resize());
@@ -366,19 +386,6 @@
       for (const mesh of importedMeshes) {
         mesh.isVisible = true;
         mesh.visibility = 1;
-        mesh.hasVertexAlpha = false;
-        mesh.useVertexColors = false;
-        const material = mesh.material;
-        if (material && material.getClassName && material.getClassName() === "PBRMaterial") {
-          material.metallic = 0;
-          material.roughness = 1;
-          material.environmentIntensity = 0;
-          material.directIntensity = 1;
-          if (material.albedoTexture) {
-            material.albedoTexture.level = 1;
-            material.albedoTexture.gammaSpace = true;
-          }
-        }
       }
       playerRoot = new BABYLON.TransformNode("PlayerRoot", scene);
       const rootMesh = result.meshes.find(mesh => mesh.name === "__root__") || result.meshes[0];
@@ -400,8 +407,15 @@
       const modelHeight = Math.max(maxY - minY, 0.001);
       const modelScale = 5.2 / modelHeight;
       playerRoot.scaling.setAll(modelScale);
-      playerRoot.position.y = -minY * modelScale;
-      playerGroundY = playerRoot.position.y;
+      playerCollider = BABYLON.MeshBuilder.CreateBox("PlayerCollider", { width: 1.6, height: 5.2, depth: 1.6 }, scene);
+      playerCollider.isVisible = false;
+      playerCollider.isPickable = false;
+      playerCollider.checkCollisions = true;
+      playerCollider.ellipsoid = new BABYLON.Vector3(0.8, 2.6, 0.8);
+      playerCollider.position.set(0, 3.1, 0);
+      playerRoot.parent = playerCollider;
+      playerRoot.position.y = -2.6 - minY * modelScale;
+      playerGroundY = 0.5;
       verticalVelocity = 0;
       grounded = true;
       addPlayerTag(playerRoot, 5.2 + 0.65);
@@ -418,14 +432,14 @@
       clientCameraPitch = 0.32;
       clientCameraDistance = 8;
       camera.detachControl();
-      const target = playerRoot.position.add(new BABYLON.Vector3(0, 2.2, 0));
+      const target = playerCollider.position.add(new BABYLON.Vector3(0, -0.4, 0));
       const horizontalDistance = Math.cos(clientCameraPitch) * clientCameraDistance;
       camera.position.set(
         Math.sin(clientCameraYaw) * horizontalDistance,
         target.y + Math.sin(clientCameraPitch) * clientCameraDistance,
         target.z - Math.cos(clientCameraPitch) * clientCameraDistance
       );
-      camera.setTarget(playerRoot.position.add(new BABYLON.Vector3(0, 2.2, 0)));
+      camera.setTarget(playerCollider.position.add(new BABYLON.Vector3(0, -0.4, 0)));
       setMode("client");
       updateTransformGizmo();
       status.textContent = "Client | R6";
@@ -475,8 +489,10 @@
       if (mesh && !mesh.isDisposed()) mesh.dispose(false, true);
     }
     importedMeshes = [];
-    if (playerRoot && !playerRoot.isDisposed()) playerRoot.dispose(false, true);
+    if (playerCollider && !playerCollider.isDisposed()) playerCollider.dispose(false, true);
+    else if (playerRoot && !playerRoot.isDisposed()) playerRoot.dispose(false, true);
     playerRoot = null;
+    playerCollider = null;
     camera.attachControl(canvas, true);
     camera.position.set(0, 13, -24);
     camera.setTarget(new BABYLON.Vector3(0, 2, 0));
@@ -562,10 +578,10 @@
   }
 
   function updateTransformGizmo() {
-    if (!gizmoManager || mode !== "editor") return;
+    if (!gizmoManager) return;
     const item = objectStore.get(selectedObjectId);
     const mesh = item?.mesh && !item.mesh.isDisposed() ? item.mesh : null;
-    const canTransform = Boolean(mesh && item.className === "Part");
+    const canTransform = mode === "editor" && Boolean(mesh && item.className === "Part");
     document.getElementById("move-tool").disabled = !canTransform;
     document.getElementById("size-tool").disabled = !canTransform;
     gizmoManager.positionGizmoEnabled = canTransform && transformMode === "move";
@@ -694,7 +710,11 @@
     const mesh = item.mesh;
     if (!mesh || mesh.isDisposed()) return;
     if (key === "Color" && mesh.material) mesh.material.diffuseColor = BABYLON.Color3.FromHexString(value);
-    if (key === "Anchored") mesh.metadata = { ...(mesh.metadata || {}), anchored: value };
+    if (key === "Anchored") {
+      mesh.metadata = { ...(mesh.metadata || {}), anchored: value };
+      if (value) physicsVelocities.delete(item.id);
+      else physicsVelocities.set(item.id, 0);
+    }
     if (key === "CanTouch") mesh.metadata = { ...(mesh.metadata || {}), cantouch: value };
     if (key === "CanQuery") {
       mesh.metadata = { ...(mesh.metadata || {}), canquery: value };
@@ -746,6 +766,8 @@
       mesh.material = material;
       mesh.position.y = 1;
       mesh.checkCollisions = true;
+      mesh.ellipsoid = new BABYLON.Vector3(1, 1, 1);
+      mesh.metadata = { anchored: true, cantouch: true, canquery: true };
       object.mesh = mesh;
       object.properties = { Color: "#a6a6a6", Anchored: true, CanCollide: true, CanTouch: true, CanQuery: true,
         Size: "2, 2, 2", Position: "0, 1, 0", Transparency: 0, Material: "Plastic" };
