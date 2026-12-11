@@ -268,7 +268,7 @@
     } else if (moving) {
       playPlayerAnimation(keys.has("ShiftLeft") ? /RunAnim$/i : /WalkAnim$/i);
     } else {
-      playPlayerAnimation(/Idle$/i);
+      playPlayerAnimation(/Idle2$/i);
     }
   }
 
@@ -443,7 +443,7 @@
       addPlayerTag(playerRoot, 5.2 + 0.65);
       activeAnimation = null;
       if (animationGroups.length) {
-        playPlayerAnimation(/Idle$/i);
+        playPlayerAnimation(/Idle2$/i);
       } else {
         log("Modelo carregado sem grupos de animação.", "error");
       }
