@@ -28,6 +28,8 @@
   let verticalVelocity = 0;
   let grounded = true;
   let clientCameraDistance = 8;
+  let clientCameraYaw = 0;
+  let clientCameraPitch = 0.18;
   const keys = new Set();
 
   function log(message, type = "info") {
@@ -117,7 +119,7 @@
     if (!playerRoot) return;
     const forwardInput = -joystickVector.y + (keys.has("KeyW") ? 1 : 0) - (keys.has("KeyS") ? 1 : 0);
     const sideInput = joystickVector.x + (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
-    const yaw = camera.rotation.y;
+    const yaw = clientCameraYaw;
     const forward = new BABYLON.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     const right = new BABYLON.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const movement = forward.scale(forwardInput).add(right.scale(sideInput));
@@ -132,7 +134,7 @@
       grounded = true;
     }
     const target = playerRoot.position.add(new BABYLON.Vector3(0, 2.2, 0));
-    const offset = new BABYLON.Vector3(Math.sin(yaw) * clientCameraDistance, 3.2, -Math.cos(yaw) * clientCameraDistance);
+    const offset = new BABYLON.Vector3(Math.sin(yaw) * clientCameraDistance, 2.2 + clientCameraPitch * 5, -Math.cos(yaw) * clientCameraDistance);
     camera.position.copyFrom(target.add(offset));
     camera.setTarget(target);
   }
@@ -213,24 +215,31 @@
       else camera.position.addInPlace(direction.scale(zoom));
     }, { passive: false });
     canvas.addEventListener("pointerdown", event => {
-      if (event.pointerType !== "touch") return;
-      touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (touchPoints.size === 2) {
-        const points = [...touchPoints.values()];
-        pinchDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      if (mode === "client" || event.pointerType === "touch") {
+        if (mode === "client") canvas.setPointerCapture(event.pointerId);
+        touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (touchPoints.size === 2) {
+          const points = [...touchPoints.values()];
+          pinchDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+        }
       }
     });
     canvas.addEventListener("pointermove", event => {
-      if (!touchPoints.has(event.pointerId)) return;
+      const previous = touchPoints.get(event.pointerId);
+      if (!previous) return;
+      const dx = event.clientX - previous.x;
+      const dy = event.clientY - previous.y;
       touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (touchPoints.size !== 2) return;
-      const points = [...touchPoints.values()];
-      const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
-      const change = distance - pinchDistance;
-      const zoom = change * 0.035;
-      if (mode === "client") clientCameraDistance = BABYLON.Scalar.Clamp(clientCameraDistance - zoom, 3, 18);
-      else camera.position.addInPlace(camera.getDirection(BABYLON.Vector3.Forward()).scale(zoom));
-      pinchDistance = distance;
+      if (mode !== "client") return;
+      if (touchPoints.size === 1) {
+        clientCameraYaw -= dx * 0.006;
+        clientCameraPitch = Math.max(-0.15, Math.min(0.85, clientCameraPitch + dy * 0.004));
+      } else if (touchPoints.size === 2) {
+        const points = [...touchPoints.values()];
+        const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+        if (pinchDistance) clientCameraDistance = BABYLON.Scalar.Clamp(clientCameraDistance - (distance - pinchDistance) * 0.035, 3, 18);
+        pinchDistance = distance;
+      }
     });
     const clearTouch = event => {
       touchPoints.delete(event.pointerId);
@@ -269,7 +278,10 @@
       }
       if (!Number.isFinite(minY)) minY = 0;
       if (!Number.isFinite(maxY)) maxY = 6;
-      playerRoot.position.y = -minY;\n      playerGroundY = playerRoot.position.y;\n      verticalVelocity = 0;\n      grounded = true;
+      playerRoot.position.y = -minY;
+      playerGroundY = playerRoot.position.y;
+      verticalVelocity = 0;
+      grounded = true;
       addPlayerTag(playerRoot, maxY - minY + 1);
       const idle = animationGroups.find(group => /idle|stand/i.test(group.name)) || animationGroups[0];
       if (idle) {
@@ -281,8 +293,12 @@
       for (const group of animationGroups) {
         log("Animação encontrada: " + (group.name || "Sem nome"));
       }
-      camera.position.set(0, 7, -15);
-      camera.setTarget(new BABYLON.Vector3(0, 3, 0));
+      clientCameraYaw = 0;
+      clientCameraPitch = 0.18;
+      clientCameraDistance = 8;
+      camera.detachControl();
+      camera.position.set(0, playerRoot.position.y + 4.4, playerRoot.position.z - clientCameraDistance);
+      camera.setTarget(playerRoot.position.add(new BABYLON.Vector3(0, 2.2, 0)));
       setMode("client");
       status.textContent = "Client | R6";
     } catch (error) {
@@ -332,6 +348,7 @@
     importedMeshes = [];
     if (playerRoot && !playerRoot.isDisposed()) playerRoot.dispose(false, true);
     playerRoot = null;
+    camera.attachControl(canvas, true);
     camera.position.set(0, 13, -24);
     camera.setTarget(new BABYLON.Vector3(0, 2, 0));
     setMode("editor");
