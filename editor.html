@@ -28,6 +28,7 @@
     .mode { color: #a3a3a3; font-size: 12px; }
     .mode.client { color: #86efac; }
     .transform-tools { display:flex; align-items:center; gap:5px; }
+    .client-mode .transform-tools { display:none; }
     .transform-button { min-height:34px; padding:0 12px; border:1px solid #414141; border-radius:7px; background:#222; color:#eee; font-size:12px; font-weight:600; cursor:pointer; }
     .transform-button.active { background:#263b60; border-color:#4b78c8; color:#fff; }
     .transform-button:disabled { opacity:.4; cursor:not-allowed; }
@@ -72,7 +73,7 @@
     }
     .console.open ~ .status { display: none; }
     .tool-button.icon { min-width: 34px; padding: 0 9px; font-size: 17px; }
-    .side-panel { position:absolute; z-index:6; top:58px; right:0; bottom:0; width:min(310px,86vw); display:flex; flex-direction:column; background:#171717; border-left:1px solid #383838; transform:translateX(102%); visibility:hidden; pointer-events:none; transition:transform 220ms cubic-bezier(.2,.75,.25,1), visibility 220ms; will-change:transform; }
+    .side-panel { position:absolute; z-index:6; top:52px; right:0; bottom:0; width:min(310px,86vw); display:flex; flex-direction:column; background:#171717; border-left:1px solid #383838; transform:translateX(102%); visibility:hidden; pointer-events:none; transition:transform 220ms cubic-bezier(.2,.75,.25,1), visibility 220ms; will-change:transform; }
     .side-panel.open { transform:translateX(0); visibility:visible; pointer-events:auto; }
     .tree-icon { width:17px; height:17px; flex:none; display:grid; place-items:center; color:#aeb8c7; }
     .tree-icon svg { width:16px; height:16px; display:block; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
@@ -102,7 +103,7 @@
     .settings-card textarea { min-height:82px; resize:vertical; }
     .settings-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
     @media (max-width:600px) {
-      .side-panel { top:52px; }
+      .side-panel { top:48px; }
       .properties { max-height:42vh; }
       .property-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
     }
