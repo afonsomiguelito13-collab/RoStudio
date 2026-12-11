@@ -17,6 +17,11 @@
   let camera;
   let playerRoot;
   let baseplateMesh = null;
+  let skyboxMesh = null;
+  let ambientLight = null;
+  let sunLight = null;
+  const SKYBOX_IMAGE = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcThyE3gdR2G4XzqDn8VHVIXB6rD0MkYhmxpHg&s";
+  const BASEPLATE_TEXTURE = "https://devforum-uploads.s3.dualstack.us-east-2.amazonaws.com/uploads/original/5X/c/3/a/1/c3a185eb81a56c83d4a01ada286e7ce0c4bb05e0.png";
   let selectedObjectId = null;
   let gameSettings = { name: "Untitled Experience", description: "" };
   const objectStore = new Map();
@@ -63,8 +68,16 @@
       width: 256, height: 256, subdivisions: 1
     }, scene);
     const material = new BABYLON.StandardMaterial("BaseplateMaterial", scene);
-    material.diffuseColor = BABYLON.Color3.FromHexString("#808080");
+    material.diffuseColor = BABYLON.Color3.White();
     material.specularColor = BABYLON.Color3.Black();
+    const texture = new BABYLON.Texture(BASEPLATE_TEXTURE, scene, false, false, BABYLON.Texture.TRILINEAR_SAMPLINGMODE,
+      () => log("Textura do Baseplate carregada."),
+      () => log("Não foi possível carregar a textura do Baseplate.", "error"));
+    texture.uScale = 32;
+    texture.vScale = 32;
+    texture.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+    texture.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+    material.diffuseTexture = texture;
     ground.material = material;
     ground.isPickable = true;
     ground.checkCollisions = true;
@@ -73,6 +86,40 @@
     registerObject({ id: "baseplate", name: "Baseplate", className: "Part", parentId: "Workspace", mesh: ground,
       properties: { Color: "#808080", Anchored: true, CanCollide: true, CanTouch: true, CanQuery: true,
         Size: "256, 1, 256", Position: "0, 0, 0", Transparency: 0, Material: "Concrete" } });
+  }
+
+  function createSkybox() {
+    skyboxMesh = BABYLON.MeshBuilder.CreateSphere("Skybox", { diameter: 900, segments: 32 }, scene);
+    skyboxMesh.infiniteDistance = true;
+    skyboxMesh.isPickable = false;
+    skyboxMesh.renderingGroupId = 0;
+    const material = new BABYLON.StandardMaterial("SkyboxMaterial", scene);
+    material.backFaceCulling = false;
+    material.disableLighting = true;
+    material.diffuseColor = BABYLON.Color3.White();
+    material.specularColor = BABYLON.Color3.Black();
+    material.emissiveColor = BABYLON.Color3.White();
+    material.diffuseTexture = new BABYLON.Texture(SKYBOX_IMAGE, scene, false, false, BABYLON.Texture.TRILINEAR_SAMPLINGMODE,
+      () => log("Skybox carregada."),
+      () => log("Não foi possível carregar a imagem da skybox.", "error"));
+    skyboxMesh.material = material;
+  }
+
+  function applyLightingSettings() {
+    if (!ambientLight || !sunLight) return;
+    const lighting = objectStore.get("Lighting")?.properties || {};
+    const brightness = BABYLON.Scalar.Clamp(Number(lighting.Brightness ?? 1), 0, 3);
+    const clockTime = BABYLON.Scalar.Clamp(Number(lighting.ClockTime ?? 14), 0, 24);
+    const ambient = BABYLON.Color3.FromHexString(lighting.Ambient || "#ffffff");
+    const outdoor = BABYLON.Color3.FromHexString(lighting.OutdoorAmbient || "#6b6b6b");
+    const hourAngle = (clockTime - 12) * Math.PI / 12;
+    const sunHeight = -Math.cos(hourAngle);
+    const daylight = BABYLON.Scalar.Clamp((sunHeight + 0.15) / 0.8, 0, 1);
+    ambientLight.intensity = brightness;
+    ambientLight.diffuse = ambient;
+    ambientLight.groundColor = outdoor;
+    sunLight.direction = new BABYLON.Vector3(0.4, sunHeight, 0.35).normalize();
+    sunLight.intensity = brightness * 1.1 * daylight;
   }
 
   function updateJoystick(event) {
@@ -188,12 +235,10 @@
     camera.keysLeft = [];
     camera.keysRight = [];
 
-    const ambient = new BABYLON.HemisphericLight("Ambient", new BABYLON.Vector3(0, 1, 0), scene);
-    ambient.intensity = 1.0;
-    ambient.diffuse = new BABYLON.Color3(1, 1, 1);
-    ambient.groundColor = new BABYLON.Color3(0.42, 0.42, 0.42);
-    const sun = new BABYLON.DirectionalLight("Sun", new BABYLON.Vector3(-0.4, -1, 0.35), scene);
-    sun.intensity = 0.9;
+    ambientLight = new BABYLON.HemisphericLight("Ambient", new BABYLON.Vector3(0, 1, 0), scene);
+    sunLight = new BABYLON.DirectionalLight("Sun", new BABYLON.Vector3(-0.4, -1, 0.35), scene);
+    createSkybox();
+    applyLightingSettings();
     makeBaseplate();
 
     engine.runRenderLoop(() => {
@@ -377,7 +422,10 @@
   }
 
   function initializeServices() {
-    for (const name of serviceIds) registerObject({ id: name, name, className: "Service", parentId: null, properties: {} });
+    for (const name of serviceIds) {
+      const properties = name === "Lighting" ? { Brightness: 1, Ambient: "#ffffff", OutdoorAmbient: "#6b6b6b", ClockTime: 14 } : {};
+      registerObject({ id: name, name, className: "Service", parentId: null, properties });
+    }
   }
 
   function childrenOf(parentId) {
@@ -451,7 +499,7 @@
       Model: { PrimaryPart: "text" },
       WeldConstraint: { Enabled: "boolean", Part0: "text", Part1: "text" },
       Weld: { Enabled: "boolean", Part0: "text", Part1: "text", C0: "vector", C1: "vector" },
-      Service: {}
+      Service: item.id === "Lighting" ? { Brightness: "number", Ambient: "color", OutdoorAmbient: "color", ClockTime: "number" } : {}
     };
     return { ...common, ...(types[item.className] || {}) };
   }
@@ -523,6 +571,10 @@
   }
 
   function applyProperty(item, key, value) {
+    if (item.id === "Lighting") {
+      applyLightingSettings();
+      return;
+    }
     const mesh = item.mesh;
     if (!mesh || mesh.isDisposed()) return;
     if (key === "Color" && mesh.material) mesh.material.diffuseColor = BABYLON.Color3.FromHexString(value);
