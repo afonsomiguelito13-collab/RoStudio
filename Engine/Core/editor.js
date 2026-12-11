@@ -18,6 +18,8 @@
   let animationGroups = [];
   let joystickPointer = null;
   let joystickVector = { x: 0, y: 0 };
+  const touchPoints = new Map();
+  let pinchDistance = 0;
   let lastFrame = performance.now();
   let mode = "editor";
   const keys = new Set();
@@ -168,6 +170,30 @@
       const direction = camera.getDirection(BABYLON.Vector3.Forward());
       camera.position.addInPlace(direction.scale(Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY) * 0.012, 3)));
     }, { passive: false });
+    canvas.addEventListener("pointerdown", event => {
+      if (event.pointerType !== "touch") return;
+      touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (touchPoints.size === 2) {
+        const points = [...touchPoints.values()];
+        pinchDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      }
+    });
+    canvas.addEventListener("pointermove", event => {
+      if (!touchPoints.has(event.pointerId)) return;
+      touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (touchPoints.size !== 2) return;
+      const points = [...touchPoints.values()];
+      const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      const change = distance - pinchDistance;
+      camera.position.addInPlace(camera.getDirection(BABYLON.Vector3.Forward()).scale(change * 0.035));
+      pinchDistance = distance;
+    });
+    const clearTouch = event => {
+      touchPoints.delete(event.pointerId);
+      if (touchPoints.size < 2) pinchDistance = 0;
+    };
+    canvas.addEventListener("pointerup", clearTouch);
+    canvas.addEventListener("pointercancel", clearTouch);
     status.textContent = "Baseplate | " + (engine.constructor.name.includes("WebGPU") ? "WebGPU" : "WebGL");
     log("Baseplate carregada.");
   }
