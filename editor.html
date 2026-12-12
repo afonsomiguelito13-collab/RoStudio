@@ -91,6 +91,7 @@
     .side-panel.open { transform:translateX(0); visibility:visible; pointer-events:auto; }
     .tree-icon { width:17px; height:17px; flex:none; display:grid; place-items:center; color:#aeb8c7; }
     .tree-icon svg { width:16px; height:16px; display:block; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+    .tree-icon i { font-size:16px; line-height:16px; }
     .add-menu { position:absolute; z-index:2; top:38px; right:10px; display:none; min-width:155px; padding:5px; background:#222; border:1px solid #444; border-radius:7px; }
     .add-menu.open { display:grid; gap:3px; }
     .add-menu button { border:0; border-radius:4px; background:transparent; color:#eee; padding:8px 9px; text-align:left; font-size:12px; }
@@ -187,7 +188,7 @@
       <div class="stick" id="stick"></div>
       <span class="joystick-label" id="joystick-label">Mover / voar</span>
     </div>
-    <button class="jump-button" id="jump-button" type="button" hidden>SALTAR</button>
+    <button class="jump-button" id="jump-button" type="button" aria-label="Saltar" hidden><i class="ti ti-arrow-big-up"></i></button>
     <section class="console" id="console-panel">
       <div class="console-head">Console</div>
       <div class="console-output" id="console-output"></div>
@@ -204,7 +205,7 @@
       <div class="tree" id="explorer-tree"></div>
     </aside>
     <section class="properties" id="properties-panel">
-      <div class="panel-head"><span id="properties-title">Properties</span><button class="mini-button" id="close-properties" type="button">×</button></div>
+      <div class="panel-head"><span id="properties-title">Properties</span><button class="mini-button" id="close-properties" type="button" aria-label="Fechar"><i class="ti ti-x"></i></button></div>
       <div class="property-list" id="property-list"></div>
     </section>
     <div class="settings-dialog" id="settings-dialog">
@@ -212,7 +213,7 @@
         <h2>Game Settings</h2>
         <label>Nome<input id="game-name" maxlength="80" value="Untitled Experience"></label>
         <label>Descrição<textarea id="game-description" maxlength="1000"></textarea></label>
-        <div class="settings-actions"><button class="tool-button" id="cancel-settings" type="button">Cancelar</button><button class="tool-button primary" id="save-settings" type="button">Salvar</button></div>
+        <div class="settings-actions"><button class="tool-button" id="cancel-settings" type="button"><i class="ti ti-x"></i> Cancelar</button><button class="tool-button primary" id="save-settings" type="button"><i class="ti ti-device-floppy"></i> Salvar</button></div>
       </div>
     </div>
   </main>
