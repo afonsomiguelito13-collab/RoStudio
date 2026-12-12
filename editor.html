@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.56.0/dist/tabler-icons.min.css">
   <style>
     :root { color-scheme: dark; font-family: "DM Sans", sans-serif; background: #111111; color: #f5f5f5; }
     * { box-sizing: border-box; }
@@ -29,9 +30,11 @@
     .mode.client { color: #86efac; }
     .transform-tools { display:flex; align-items:center; gap:5px; }
     .client-mode .transform-tools { display:none; }
-    .transform-button { min-height:34px; padding:0 12px; border:1px solid #414141; border-radius:7px; background:#222; color:#eee; font-size:12px; font-weight:600; cursor:pointer; }
+    .transform-button { width:48px; height:46px; flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:3px 2px; border:1px solid transparent; border-radius:7px; background:transparent; color:#aaa; cursor:pointer; }
+    .transform-button i { font-size:18px; line-height:19px; }
+    .transform-button span { font-size:9px; line-height:11px; font-weight:600; }
     .transform-button.active { background:#263b60; border-color:#4b78c8; color:#fff; }
-    .transform-button:disabled { opacity:.4; cursor:not-allowed; }
+    .transform-button:disabled { opacity:.38; cursor:not-allowed; }
     .actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
     .tool-button {
       min-height: 34px; padding: 0 13px; border: 1px solid #414141; border-radius: 7px;
@@ -73,7 +76,7 @@
     }
     .console.open ~ .status { display: none; }
     .tool-button.icon { min-width: 34px; padding: 0 9px; font-size: 17px; }
-    .side-panel { position:absolute; z-index:6; top:58px; right:0; bottom:0; width:min(310px,86vw); display:flex; flex-direction:column; background:#171717; border-left:1px solid #383838; transform:translateX(102%); visibility:hidden; pointer-events:none; transition:transform 220ms cubic-bezier(.2,.75,.25,1), visibility 220ms; will-change:transform; }
+    .side-panel { position:absolute; z-index:6; inset:0 0 0 auto; width:min(360px,90vw); display:flex; flex-direction:column; min-height:0; background:#171717; border-left:1px solid #383838; transform:translateX(102%); visibility:hidden; pointer-events:none; transition:transform 220ms cubic-bezier(.2,.75,.25,1), visibility 220ms; will-change:transform; }
     .side-panel.open { transform:translateX(0); visibility:visible; pointer-events:auto; }
     .tree-icon { width:17px; height:17px; flex:none; display:grid; place-items:center; color:#aeb8c7; }
     .tree-icon svg { width:16px; height:16px; display:block; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
@@ -81,10 +84,10 @@
     .add-menu.open { display:grid; gap:3px; }
     .add-menu button { border:0; border-radius:4px; background:transparent; color:#eee; padding:8px 9px; text-align:left; font-size:12px; }
     .add-menu button:hover { background:#343434; }
-    .panel-head { min-height:42px; display:flex; align-items:center; justify-content:space-between; padding:0 12px; border-bottom:1px solid #333; font-size:12px; font-weight:700; }
+    .panel-head { min-height:48px; flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 10px; border-bottom:1px solid #333; font-size:13px; font-weight:700; white-space:nowrap; }
     .panel-actions { display:flex; gap:5px; }
     .mini-button { border:1px solid #414141; border-radius:5px; background:#222; color:#eee; padding:5px 8px; font-size:11px; }
-    .tree { overflow:auto; flex:1; padding:8px; font-size:12px; }
+    .tree { overflow:auto; flex:1; min-height:0; padding:8px; font-size:12px; overscroll-behavior:contain; }
     .tree-row { display:flex; align-items:center; gap:7px; width:100%; padding:6px 7px; border:0; border-radius:4px; background:transparent; color:#ddd; text-align:left; font:inherit; }
     .tree-row.selected { background:#263b60; color:#fff; }
     .tree-row .tree-indent { display:inline-block; width:calc(var(--depth) * 13px); flex:none; }
@@ -103,7 +106,6 @@
     .settings-card textarea { min-height:82px; resize:vertical; }
     .settings-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
     @media (max-width:600px) {
-      .side-panel { top:52px; }
       .properties { max-height:42vh; }
       .property-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
     }
@@ -113,7 +115,6 @@
       .brand { font-size: 13px; }
       .brand img { width: 24px; height: 24px; }
       .tool-button { min-height: 32px; padding: 0 8px; font-size: 10px; }
-      .transform-button { min-height:32px; padding:0 8px; font-size:10px; }
       .topbar { gap:6px; }
       .actions { gap:5px; }
       .joystick { width: 132px; height: 132px; left: 17px; bottom: 22px; }
@@ -130,10 +131,10 @@
       .actions > * { flex:none; }
       .tool-button { min-height:32px; padding:0 8px; font-size:10px; }
       .transform-button { min-height:32px; padding:0 8px; font-size:10px; }
-      .side-panel { top:52px; bottom:auto; height:calc(100dvh - 52px - env(safe-area-inset-bottom)); max-height:calc(100dvh - 52px - env(safe-area-inset-bottom)); width:min(360px, 92vw); }
-      .panel-head { flex-wrap:wrap; gap:6px; padding:6px 9px; }
-      .panel-actions { gap:4px; }
-      .mini-button { padding:6px 7px; }
+      .side-panel { inset:0 0 0 auto; width:min(380px, 94vw); height:auto; max-height:none; }
+      .panel-head { min-height:48px; flex-wrap:nowrap; gap:6px; padding:0 8px; }
+      .panel-actions { gap:4px; flex:none; }
+      .mini-button { padding:6px 7px; font-size:10px; }
       .tree { min-height:0; overscroll-behavior:contain; }
       .properties { max-height:42dvh; padding-bottom:env(safe-area-inset-bottom); }
       .property-list { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
@@ -153,9 +154,9 @@
     <span class="mode" id="mode-label">Editor</span>
     <div class="actions">
       <div class="transform-tools" aria-label="Ferramentas de transformação">
-        <button class="transform-button active" id="move-tool" type="button" disabled>Move</button>
-        <button class="transform-button" id="size-tool" type="button" disabled>Size</button>
-        <button class="transform-button" id="rotate-tool" type="button" disabled>Rotate</button>
+        <button class="transform-button active" id="move-tool" type="button" disabled><i class="ti ti-arrows-move" aria-hidden="true"></i><span>Move</span></button>
+        <button class="transform-button" id="size-tool" type="button" disabled><i class="ti ti-box-model" aria-hidden="true"></i><span>Size</span></button>
+        <button class="transform-button" id="rotate-tool" type="button" disabled><i class="ti ti-rotate-3d" aria-hidden="true"></i><span>Rotate</span></button>
       </div>
       <button class="tool-button" id="create-part-button" type="button">+ Part</button>
       <button class="tool-button" id="console-button" type="button">Console</button>
