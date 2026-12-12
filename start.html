@@ -46,9 +46,12 @@
     .account { color: #a8a49f; font-size: 13px; }
     main {
       min-height: calc(100vh - 68px);
-      display: grid;
-      place-items: center;
-      padding: 32px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 48px;
+      padding: 42px 24px;
     }
     .content { width: min(100%, 440px); text-align: center; }
     .eyebrow {
@@ -95,6 +98,12 @@
       outline-offset: 3px;
     }
     .plus { font-size: 20px; font-weight: 400; line-height: 1; }
+    .update-logs { width:min(100%, 720px); padding-top:22px; border-top:1px solid #302e2a; }
+    .update-logs h2 { margin:0 0 14px; font:700 17px "Manrope",sans-serif; letter-spacing:-0.03em; }
+    .update-entry { display:flex; align-items:flex-start; gap:14px; padding:12px 0; border-top:1px solid #24221f; }
+    .update-date { flex:none; width:88px; color:#85817a; font-size:11px; }
+    .update-entry strong { display:block; color:#eee; font-size:13px; font-weight:600; }
+    .update-entry p { margin:4px 0 0; color:#9c9891; font-size:12px; line-height:1.5; }
     .saved-project { display:none; margin:30px auto 0; padding:16px; border:1px solid #302e2a; border-radius:10px; background:#171614; text-align:left; }
     .saved-project.visible { display:block; }
     .project-card-head { display:flex; align-items:center; gap:12px; }
@@ -146,7 +155,9 @@
     }
     @media (max-width: 480px) {
       header { height: 60px; padding: 0 18px; }
-      main { min-height: calc(100vh - 60px); }
+      main { min-height: calc(100vh - 60px); gap:36px; padding:36px 18px; }
+      .update-date { width:76px; }
+      .update-entry { gap:10px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition-duration: 0.01ms !important; }
@@ -177,6 +188,12 @@
           <button class="delete-project" id="delete-project" type="button">Deletar</button>
         </div>
       </article>
+    </section>
+    <section class="update-logs" aria-labelledby="update-logs-title">
+      <h2 id="update-logs-title">Update Logs</h2>
+      <article class="update-entry"><span class="update-date">12 Dez 2026</span><div><strong>Editor mobile</strong><p>Sidebar ajustada ao ecrã e ferramentas Move, Size e Rotate reorganizadas.</p></div></article>
+      <article class="update-entry"><span class="update-date">12 Dez 2026</span><div><strong>Ferramentas de construção</strong><p>Adicionar Parts ao Workspace, transformar objetos e rodar peças.</p></div></article>
+      <article class="update-entry"><span class="update-date">11 Dez 2026</span><div><strong>Modo Client</strong><p>Player R6 com animações, controlos móveis e movimento suavizado.</p></div></article>
     </section>
   </main>
   <section class="orientation-notice" aria-label="Orientação do dispositivo">
