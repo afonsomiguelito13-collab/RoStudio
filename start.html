@@ -43,7 +43,13 @@
       letter-spacing: -0.04em;
     }
     .studio-logo { width: 30px; height: 30px; object-fit: contain; }
+    .header-actions { display:flex; align-items:center; gap:16px; }
     .account { color: #a8a49f; font-size: 13px; }
+    .open-project-button { min-height:36px; display:inline-flex; align-items:center; gap:8px; padding:0 12px; border:1px solid #45413a; border-radius:7px; background:#1b1a17; color:#eee; font:600 12px "DM Sans",sans-serif; cursor:pointer; }
+    .open-project-button:hover { background:#25231f; }
+    .open-project-button:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+    .import-error { display:none; margin:12px 0 0; color:#f0a6a0; font-size:12px; line-height:1.5; }
+    .import-error.visible { display:block; }
     main {
       min-height: calc(100vh - 68px);
       display: flex;
@@ -154,7 +160,7 @@
       }
     }
     @media (max-width: 480px) {
-      header { height: 60px; padding: 0 18px; }
+      header { height: 60px; padding: 0 18px; }\n      .header-actions { gap:10px; }\n      .open-project-button { min-height:34px; padding:0 9px; }
       main { min-height: calc(100vh - 60px); gap:36px; padding:36px 18px; }
       .update-date { width:76px; }
       .update-entry { gap:10px; }
@@ -170,13 +176,17 @@
       <img class="studio-logo" src="https://devforum-uploads.s3.dualstack.us-east-2.amazonaws.com/uploads/original/4X/6/2/f/62f64963b3b8eda573996bdfb646729e818ef77b.png" alt="">
       <span>RoStudio</span>
     </a>
-    <span class="account">Guest</span>
+    <div class="header-actions">
+      <button class="open-project-button" id="open-project" type="button"><i class="ti ti-folder-open" aria-hidden="true"></i> Abrir .rbxl</button>
+      <input id="project-file" type="file" accept=".rbxl,application/json" hidden>
+      <span class="account">Guest</span>
+    </div>
   </header>
   <main>
     <section class="content">
       <p class="eyebrow">RoStudio Studio</p>
       <h1>Criar uma experiência</h1>
-      <p class="description">Começa uma nova experiência.</p>
+      <p class="description">Começa uma nova experiência ou abre um projeto existente.</p>\n      <p class="import-error" id="import-error" role="alert"></p>
       <button class="create-button" id="create-button" type="button"><span class="plus" aria-hidden="true">+</span> Criar Experiência</button>
       <article class="saved-project" id="saved-project">
         <div class="project-card-head">
@@ -222,6 +232,45 @@
       projectName.textContent = "Baseplate";
       projectCard.classList.add("visible");
     }
+    const fileInput = document.getElementById("project-file");
+    const importError = document.getElementById("import-error");
+    document.getElementById("open-project").addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      importError.classList.remove("visible");
+      try {
+        if (file.size > 10 * 1024 * 1024) throw new Error("O ficheiro ultrapassa o limite de 10 MB.");
+        const project = JSON.parse(await file.text());
+        const validClasses = new Set(["Service", "Part", "Script", "LocalScript", "Folder", "Model", "Weld", "WeldConstraint"]);
+        if (!project || project.format !== "RoStudioPlace" || project.formatVersion !== 1 || !Array.isArray(project.objects)) {
+          throw new Error("Este ficheiro não é um projeto .rbxl válido do RoStudio.");
+        }
+        if (project.objects.length > 10000 || !project.objects.every(item =>
+          item && typeof item.id === "string" && typeof item.name === "string" &&
+          validClasses.has(item.className) && (item.parentId === null || typeof item.parentId === "string") &&
+          item.properties && typeof item.properties === "object" && !Array.isArray(item.properties)
+        )) {
+          throw new Error("O projeto contém objetos inválidos ou em excesso.");
+        }
+        const normalized = {
+          format: "RoStudioPlace",
+          formatVersion: 1,
+          game: project.game && typeof project.game === "object" ? project.game : { name: "Untitled Experience", description: "" },
+          objects: project.objects,
+          savedAt: project.savedAt || new Date().toISOString()
+        };
+        localStorage.setItem("rostudio-project", JSON.stringify(normalized));
+        if (normalized.game) localStorage.setItem("rostudio-game-settings", JSON.stringify(normalized.game));
+        window.location.href = "editor.html";
+      } catch (error) {
+        importError.textContent = error.name === "QuotaExceededError"
+          ? "Não há espaço suficiente para abrir este projeto neste dispositivo."
+          : error.message || "Não foi possível abrir o ficheiro.";
+        importError.classList.add("visible");
+        fileInput.value = "";
+      }
+    });
     document.getElementById("create-button").addEventListener("click", () => {
       const button = document.getElementById("create-button");
       button.disabled = true;
