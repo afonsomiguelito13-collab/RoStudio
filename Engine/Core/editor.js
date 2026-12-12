@@ -811,7 +811,7 @@
       } else if (type === "parent") {
         input = document.createElement("select");
         for (const candidate of objectStore.values()) {
-          if (candidate.id === item.id || candidate.className === "Part" && item.className === "Service") continue;
+          if (candidate.id === item.id || candidate.className === "Part" && item.className === "Service" || item.className === "Texture" && candidate.className !== "Part") continue;
           const option = document.createElement("option");
           option.value = candidate.id;
           option.textContent = candidate.name;
