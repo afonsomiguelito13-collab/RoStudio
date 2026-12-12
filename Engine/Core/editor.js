@@ -341,8 +341,10 @@
     gizmoManager.scaleGizmoEnabled = true;
     gizmoManager.rotationGizmoEnabled = true;
     const rotationGizmo = gizmoManager.gizmos.rotationGizmo;
-    if (rotationGizmo) rotationGizmo.scaleRatio = 1.15;
-    gizmoManager.rotationGizmoEnabled = false;
+    if (rotationGizmo) {
+      rotationGizmo.scaleRatio = 1.35;
+      rotationGizmo.updateGizmoRotationToMatchAttachedMesh = true;
+    }
     gizmoManager.gizmos.positionGizmo.scaleRatio = 1.55;
     gizmoManager.gizmos.scaleGizmo.scaleRatio = 1.35;
     gizmoManager.gizmos.positionGizmo.onDragEndObservable.add(syncTransformProperties);
@@ -602,6 +604,7 @@
           Lighting: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
           Players: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0m2-9a3 3 0 1 0 0-6m1 9a5 5 0 0 1 3 6"/>',
           Part: '<rect x="4" y="4" width="16" height="16" rx="1"/>',
+          Folder: '<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
           Model: '<path d="m12 3 9 5-9 5-9-5z"/><path d="M3 8v9l9 5 9-5V8m-9 5v9"/>',
           Script: '<path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/>',
           LocalScript: '<path d="M12 3v18m-6-6 6 6 6-6"/>',
@@ -823,8 +826,9 @@
 
   function createObject(className) {
     const id = "object-" + (++objectSequence);
-    const parentId = "Workspace";
-    const object = { id, name: className, className, parentId, properties: {} };
+    const selected = objectStore.get(selectedObjectId);
+    const parentId = selected?.className === "Folder" ? selected.id : "Workspace";
+    const object = { id, name: className === "Folder" ? "Nova Pasta" : className, className, parentId, properties: {} };
     if (className === "Part") {
       const mesh = BABYLON.MeshBuilder.CreateBox(id, { size: 2 }, scene);
       const material = new BABYLON.StandardMaterial(id + "-material", scene);
@@ -839,6 +843,8 @@
         Size: "2, 2, 2", Position: "0, 1, 0", Rotation: "0, 0, 0", Transparency: 0, Material: "Plastic" };
     } else if (className === "Script" || className === "LocalScript") {
       object.properties = { Enabled: true, Runnable: true };
+    } else if (className === "Folder") {
+      object.properties = {};
     } else if (className === "Model") {
       object.properties = { PrimaryPart: "" };
     } else if (className === "Weld" || className === "WeldConstraint") {
@@ -942,7 +948,26 @@
     transformMode = "rotate";
     updateTransformGizmo();
   });
-  document.getElementById("create-part-button").addEventListener("click", () => createObject("Part"));
+  const insertButton = document.getElementById("insert-button");
+  const insertMenu = document.getElementById("insert-menu");
+  insertButton.addEventListener("click", () => {
+    const open = insertMenu.classList.toggle("open");
+    insertButton.setAttribute("aria-expanded", String(open));
+  });
+  insertMenu.querySelectorAll("[data-insert]").forEach(button => {
+    button.addEventListener("click", () => {
+      createObject(button.dataset.insert);
+      insertMenu.classList.remove("open");
+      insertButton.setAttribute("aria-expanded", "false");
+      if (button.dataset.insert === "Folder") document.getElementById("explorer-panel").classList.add("open");
+    });
+  });
+  document.addEventListener("pointerdown", event => {
+    if (!insertMenu.contains(event.target) && event.target !== insertButton) {
+      insertMenu.classList.remove("open");
+      insertButton.setAttribute("aria-expanded", "false");
+    }
+  });
   document.getElementById("console-button").addEventListener("click", () => {
     consolePanel.classList.toggle("open");
   });
