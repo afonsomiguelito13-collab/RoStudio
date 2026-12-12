@@ -644,6 +644,7 @@
     const canTransform = mode === "editor" && Boolean(mesh && item.className === "Part");
     document.getElementById("move-tool").disabled = !canTransform;
     document.getElementById("size-tool").disabled = !canTransform;
+    document.getElementById("rotate-tool").disabled = !canTransform;
     gizmoManager.positionGizmoEnabled = canTransform && transformMode === "move";
     gizmoManager.scaleGizmoEnabled = canTransform && transformMode === "size";
     gizmoManager.rotationGizmoEnabled = canTransform && transformMode === "rotate";
