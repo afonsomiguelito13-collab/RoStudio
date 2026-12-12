@@ -919,6 +919,8 @@
       if (data.format !== "RoStudioPlace" || data.formatVersion !== 1) return;
       gameSettings = data.game || gameSettings;
       for (const saved of data.objects || []) {
+        const sequenceMatch = /^object-(\d+)$/.exec(saved.id);
+        if (sequenceMatch) objectSequence = Math.max(objectSequence, Number(sequenceMatch[1]));
         const existing = objectStore.get(saved.id);
         if (existing) {
           existing.name = saved.name;
