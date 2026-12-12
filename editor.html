@@ -76,6 +76,14 @@
     }
     .console.open ~ .status { display: none; }
     .tool-button.icon { min-width: 34px; padding: 0 9px; font-size: 17px; }
+    .insert-wrap { position:relative; flex:none; }
+    .insert-menu { position:absolute; z-index:12; top:calc(100% + 8px); right:0; width:min(270px,88vw); display:none; padding:7px; border:1px solid #414141; border-radius:9px; background:#191919; }
+    .insert-menu.open { display:grid; gap:4px; }
+    .insert-menu button { display:flex; align-items:center; gap:11px; width:100%; min-height:48px; padding:7px 9px; border:0; border-radius:6px; background:transparent; color:#eee; text-align:left; cursor:pointer; }
+    .insert-menu button:hover { background:#2b2b2b; }
+    .insert-menu i { width:26px; flex:none; color:#aeb8c7; font-size:20px; text-align:center; }
+    .insert-menu strong { display:block; font-size:12px; font-weight:600; }
+    .insert-menu small { display:block; margin-top:2px; color:#929292; font-size:10px; }
     .side-panel { position:absolute; z-index:6; inset:0 0 0 auto; width:min(360px,90vw); display:flex; flex-direction:column; min-height:0; background:#171717; border-left:1px solid #383838; transform:translateX(102%); visibility:hidden; pointer-events:none; transition:transform 220ms cubic-bezier(.2,.75,.25,1), visibility 220ms; will-change:transform; }
     .side-panel.open { transform:translateX(0); visibility:visible; pointer-events:auto; }
     .tree-icon { width:17px; height:17px; flex:none; display:grid; place-items:center; color:#aeb8c7; }
@@ -158,7 +166,15 @@
         <button class="transform-button" id="size-tool" type="button" disabled><i class="ti ti-box-model" aria-hidden="true"></i><span>Size</span></button>
         <button class="transform-button" id="rotate-tool" type="button" disabled><i class="ti ti-rotate-3d" aria-hidden="true"></i><span>Rotate</span></button>
       </div>
-      <button class="tool-button" id="create-part-button" type="button">+ Part</button>
+      <div class="insert-wrap">
+        <button class="tool-button" id="insert-button" type="button" aria-expanded="false" aria-controls="insert-menu">Adicionar +</button>
+        <div class="insert-menu" id="insert-menu" role="menu">
+          <button type="button" data-insert="Part" role="menuitem"><i class="ti ti-cube" aria-hidden="true"></i><span><strong>Part</strong><small>Adicionar uma peça 3D</small></span></button>
+          <button type="button" data-insert="Script" role="menuitem"><i class="ti ti-code" aria-hidden="true"></i><span><strong>Script</strong><small>Criar um script</small></span></button>
+          <button type="button" data-insert="LocalScript" role="menuitem"><i class="ti ti-terminal-2" aria-hidden="true"></i><span><strong>LocalScript</strong><small>Criar um script local</small></span></button>
+          <button type="button" data-insert="Folder" role="menuitem"><i class="ti ti-folder" aria-hidden="true"></i><span><strong>Pasta</strong><small>Organizar objetos no Explorer</small></span></button>
+        </div>
+      </div>
       <button class="tool-button" id="console-button" type="button">Console</button>
       <button class="tool-button" id="save-project" type="button">Save</button>
       <button class="tool-button exit" id="exit-editor" type="button">Sair</button>
