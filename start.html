@@ -245,7 +245,7 @@
       try {
         if (file.size > 10 * 1024 * 1024) throw new Error("O ficheiro ultrapassa o limite de 10 MB.");
         const project = JSON.parse(await file.text());
-        const validClasses = new Set(["Service", "Part", "Script", "LocalScript", "Folder", "Model", "Weld", "WeldConstraint"]);
+        const validClasses = new Set(["Service", "Part", "Script", "LocalScript", "Folder", "Model", "Weld", "WeldConstraint", "Texture"]);
         if (!project || project.format !== "RoStudioPlace" || project.formatVersion !== 1 || !Array.isArray(project.objects)) {
           throw new Error("Este ficheiro não é um projeto .rbxl válido do RoStudio.");
         }
