@@ -428,10 +428,11 @@
       for (const mesh of importedMeshes) {
         mesh.isVisible = true;
         mesh.visibility = 1;
-        const material = mesh.material;
-        if (material?.getActiveTextures) {
+        const materials = mesh.material?.subMaterials || [mesh.material];
+        for (const material of materials) {
+          if (!material?.getActiveTextures) continue;
           for (const texture of material.getActiveTextures()) {
-            texture.anisotropicFilteringLevel = Math.min(8, engine.getCaps().maxAnisotropy || 1);
+            texture.anisotropicFilteringLevel = Math.min(16, Math.max(1, engine.getCaps().maxAnisotropy || 1));
             if (texture.updateSamplingMode) {
               texture.updateSamplingMode(BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
             }
@@ -469,7 +470,7 @@
       verticalVelocity = 0;
       grounded = true;
       smoothedMove = BABYLON.Vector3.Zero();
-      addPlayerTag(playerRoot, 5.2);
+      addPlayerTag(playerCollider, 3.35);
       activeAnimation = null;
       if (animationGroups.length) {
         playPlayerAnimation(/Idle2$/i);
@@ -506,8 +507,12 @@
   function addPlayerTag(parent, height) {
     const plane = BABYLON.MeshBuilder.CreatePlane("PlayerTag", { width: 2.2, height: 0.62 }, scene);
     plane.parent = parent;
-    plane.position.y = height + 0.65;
+    plane.position.y = height;
     plane.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
+    plane.renderingGroupId = 1;
+    plane.isPickable = false;
+    plane.isVisible = true;
+    plane.alwaysSelectAsActiveMesh = true;
     const texture = new BABYLON.DynamicTexture("PlayerTagTexture", { width: 512, height: 144 }, scene, true);
     texture.hasAlpha = true;
     const context = texture.getContext();
@@ -525,10 +530,14 @@
     const material = new BABYLON.StandardMaterial("PlayerTagMaterial", scene);
     material.diffuseTexture = texture;
     material.opacityTexture = texture;
+    material.useAlphaFromDiffuseTexture = true;
+    material.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND;
     material.emissiveColor = new BABYLON.Color3(1, 1, 1);
     material.disableLighting = true;
+    material.backFaceCulling = false;
+    material.disableDepthWrite = true;
+    material.zOffset = -2;
     plane.material = material;
-    plane.isPickable = false;
   }
 
   function stopClient() {
