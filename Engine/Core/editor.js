@@ -578,6 +578,62 @@
   }
 
 
+  function updateTextureVisual(item) {
+    const parent = objectStore.get(item.parentId);
+    if (!parent?.mesh || parent.className !== "Part" || parent.mesh.isDisposed()) {
+      if (item.mesh && !item.mesh.isDisposed()) item.mesh.dispose();
+      item.mesh = null;
+      return;
+    }
+    const faces = {
+      Bottom: { position: [0, -1.006, 0], rotation: [Math.PI / 2, 0, 0] },
+      Front: { position: [0, 0, -1.006], rotation: [0, Math.PI, 0] },
+      Down: { position: [0, 0, 1.006], rotation: [0, 0, 0] },
+      Left: { position: [-1.006, 0, 0], rotation: [0, -Math.PI / 2, 0] },
+      Right: { position: [1.006, 0, 0], rotation: [0, Math.PI / 2, 0] },
+      Up: { position: [0, 1.006, 0], rotation: [-Math.PI / 2, 0, 0] }
+    };
+    const face = faces[item.properties.Face] || faces.Front;
+    if (!item.mesh || item.mesh.isDisposed()) {
+      item.mesh = BABYLON.MeshBuilder.CreatePlane(item.id + "-surface", { size: 2 }, scene);
+      item.mesh.parent = parent.mesh;
+      item.mesh.isPickable = false;
+      const material = new BABYLON.StandardMaterial(item.id + "-material", scene);
+      material.disableLighting = true;
+      material.backFaceCulling = false;
+      material.useAlphaFromDiffuseTexture = true;
+      material.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND;
+      material.specularColor = BABYLON.Color3.Black();
+      item.mesh.material = material;
+      item.textureMaterial = material;
+    }
+    item.mesh.parent = parent.mesh;
+    item.mesh.position.set(...face.position);
+    item.mesh.rotation.set(...face.rotation);
+    item.mesh.isVisible = Boolean(item.properties.Enabled && item.properties.ImageData);
+    const material = item.textureMaterial || item.mesh.material;
+    material.alpha = 1 - BABYLON.Scalar.Clamp(Number(item.properties.ImageTransparency || 0), 0, 1);
+    const size = BABYLON.Scalar.Clamp(Number(item.properties.Size || 2), 0.1, 100);
+    if (material.diffuseTexture) {
+      material.diffuseTexture.dispose();
+      material.diffuseTexture = null;
+    }
+    if (item.properties.ImageData) {
+      const texture = new BABYLON.Texture(item.properties.ImageData, scene, false, false, BABYLON.Texture.TRILINEAR_SAMPLINGMODE,
+        () => {
+          texture.hasAlpha = true;
+          texture.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+          texture.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+          texture.uScale = 2 / size;
+          texture.vScale = 2 / size;
+          item.mesh.isVisible = Boolean(item.properties.Enabled);
+        },
+        () => log("Não foi possível carregar a textura " + item.name + ".", "error"));
+      texture.hasAlpha = true;
+      material.diffuseTexture = texture;
+    }
+  }
+
   function registerObject(object) {
     objectStore.set(object.id, object);
     return object;
@@ -611,7 +667,7 @@
           Workspace: "ti-home", ReplicatedStorage: "ti-database", ServerStorage: "ti-archive",
           ServerScriptService: "ti-code", StarterGui: "ti-layout", StarterPack: "ti-backpack",
           StarterPlayer: "ti-user", Lighting: "ti-sun", Players: "ti-users", Part: "ti-cube",
-          Folder: "ti-folder", Model: "ti-box-multiple", Script: "ti-file-code",
+          Folder: "ti-folder", Texture: "ti-photo", Model: "ti-box-multiple", Script: "ti-file-code",
           LocalScript: "ti-terminal-2", Weld: "ti-link", WeldConstraint: "ti-link"
         };
         const iconClass = iconClasses[item.name] || iconClasses[item.className] || "ti-circle";
@@ -684,6 +740,7 @@
     const common = { Name: "text", Parent: "parent" };
     const types = {
       Part: { Color: "color", Anchored: "boolean", CanCollide: "boolean", CanTouch: "boolean", CanQuery: "boolean", Size: "vector", Position: "vector", Rotation: "vector", Transparency: "number", Material: "material" },
+      Texture: { Enabled: "boolean", ImageTransparency: "number", Image: "image", Size: "number", Face: "face" },
       Script: { Enabled: "boolean", Runnable: "boolean" },
       LocalScript: { Enabled: "boolean", Runnable: "boolean" },
       Model: { PrimaryPart: "text" },
@@ -708,8 +765,40 @@
     for (const [key, type] of Object.entries(propertyDefinitions(item))) {
       const field = document.createElement("label");
       field.className = "property-field";
-      field.textContent = key;
+      field.textContent = key === "Image" ? "Escolher foto" : key;
       let input;
+      if (type === "image") {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "mini-button";
+        button.textContent = item.properties.ImageName || "Escolher foto";
+        const fileInput = document.createElement("input");
+        fileInput.type = "file";
+        fileInput.accept = "image/png,image/jpeg,image/webp";
+        fileInput.hidden = true;
+        button.addEventListener("click", () => fileInput.click());
+        fileInput.addEventListener("change", () => {
+          const file = fileInput.files?.[0];
+          if (!file) return;
+          if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024) {
+            log("Escolhe PNG, JPG ou WebP até 3 MB.", "error");
+            fileInput.value = "";
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            item.properties.ImageData = String(reader.result);
+            item.properties.ImageName = file.name;
+            button.textContent = file.name;
+            updateTextureVisual(item);
+          };
+          reader.onerror = () => log("Não foi possível ler a imagem.", "error");
+          reader.readAsDataURL(file);
+        });
+        field.append(button, fileInput);
+        list.append(field);
+        continue;
+      }
       if (type === "boolean") {
         input = document.createElement("select");
         for (const value of ["true","false"]) {
@@ -729,6 +818,15 @@
           input.append(option);
         }
         input.value = item.parentId || "";
+      } else if (type === "face") {
+        input = document.createElement("select");
+        for (const value of ["Bottom", "Front", "Down", "Left", "Right", "Up"]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = value;
+          input.append(option);
+        }
+        input.value = item.properties[key] || "Front";
       } else if (type === "material") {
         input = document.createElement("select");
         for (const value of ["Plastic", "SmoothPlastic", "Concrete", "Wood", "Metal", "Grass", "Glass", "Neon"]) {
@@ -753,6 +851,7 @@
             item.parentId = input.value;
             const parent = objectStore.get(input.value);
             if (item.mesh) item.mesh.parent = parent?.mesh || null;
+            if (item.className === "Texture") updateTextureVisual(item);
           }
         } else {
           item.properties[key] = type === "boolean" ? input.value === "true" : input.value;
@@ -778,6 +877,10 @@
   }
 
   function applyProperty(item, key, value) {
+    if (item.className === "Texture") {
+      updateTextureVisual(item);
+      return;
+    }
     if (item.id === "Lighting") {
       applyLightingSettings();
       return;
@@ -834,9 +937,13 @@
   }
 
   function createObject(className) {
-    const id = "object-" + (++objectSequence);
     const selected = objectStore.get(selectedObjectId);
-    const parentId = selected?.className === "Folder" ? selected.id : "Workspace";
+    if (className === "Texture" && selected?.className !== "Part") {
+      log("Seleciona uma Part no Explorer antes de adicionar uma Texture.", "error");
+      return;
+    }
+    const id = "object-" + (++objectSequence);
+    const parentId = className === "Texture" ? selected.id : selected?.className === "Folder" ? selected.id : "Workspace";
     const object = { id, name: className === "Folder" ? "Nova Pasta" : className, className, parentId, properties: {} };
     if (className === "Part") {
       const mesh = BABYLON.MeshBuilder.CreateBox(id, { size: 2 }, scene);
@@ -852,6 +959,8 @@
         Size: "2, 2, 2", Position: "0, 1, 0", Rotation: "0, 0, 0", Transparency: 0, Material: "Plastic" };
     } else if (className === "Script" || className === "LocalScript") {
       object.properties = { Enabled: true, Runnable: true };
+    } else if (className === "Texture") {
+      object.properties = { Enabled: true, ImageTransparency: 0, ImageData: "", ImageName: "", Size: 2, Face: "Front" };
     } else if (className === "Folder") {
       object.properties = {};
     } else if (className === "Model") {
@@ -860,8 +969,9 @@
       object.properties = { Enabled: true, Part0: "", Part1: "" };
     }
     registerObject(object);
+    if (className === "Texture") updateTextureVisual(object);
     selectObject(id);
-    log(className + " criado no Workspace.");
+    log(className + " criado" + (className === "Texture" ? " na Part selecionada." : " no Workspace."));
   }
 
   function renameSelected() {
@@ -939,6 +1049,7 @@
           objectStore.set(item.id, item);
         }
       }
+      for (const item of objectStore.values()) if (item.className === "Texture") updateTextureVisual(item);
       document.getElementById("game-name").value = gameSettings.name;
       document.getElementById("game-description").value = gameSettings.description;
       renderExplorer();
