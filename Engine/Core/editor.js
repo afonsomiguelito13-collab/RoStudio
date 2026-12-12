@@ -585,53 +585,89 @@
       item.mesh = null;
       return;
     }
+
     const faces = {
-      Bottom: { position: [0, -1.006, 0], rotation: [Math.PI / 2, 0, 0] },
-      Front: { position: [0, 0, -1.006], rotation: [0, Math.PI, 0] },
-      Down: { position: [0, 0, 1.006], rotation: [0, 0, 0] },
-      Left: { position: [-1.006, 0, 0], rotation: [0, -Math.PI / 2, 0] },
-      Right: { position: [1.006, 0, 0], rotation: [0, Math.PI / 2, 0] },
-      Up: { position: [0, 1.006, 0], rotation: [-Math.PI / 2, 0, 0] }
+      Bottom: { axis: "y", sign: -1, rotation: [Math.PI / 2, 0, 0] },
+      Front: { axis: "z", sign: -1, rotation: [0, Math.PI, 0] },
+      Down: { axis: "z", sign: 1, rotation: [0, 0, 0] },
+      Left: { axis: "x", sign: -1, rotation: [0, -Math.PI / 2, 0] },
+      Right: { axis: "x", sign: 1, rotation: [0, Math.PI / 2, 0] },
+      Up: { axis: "y", sign: 1, rotation: [-Math.PI / 2, 0, 0] }
     };
     const face = faces[item.properties.Face] || faces.Front;
+    const sx = Math.max(0.05, Math.abs(parent.mesh.scaling.x));
+    const sy = Math.max(0.05, Math.abs(parent.mesh.scaling.y));
+    const sz = Math.max(0.05, Math.abs(parent.mesh.scaling.z));
+    const offset = 0.006;
+    const dimensions = face.axis === "x" ? [sz * 2, sy * 2]
+      : face.axis === "y" ? [sx * 2, sz * 2]
+      : [sx * 2, sy * 2];
+
     if (!item.mesh || item.mesh.isDisposed()) {
-      item.mesh = BABYLON.MeshBuilder.CreatePlane(item.id + "-surface", { size: 2 }, scene);
+      item.mesh = BABYLON.MeshBuilder.CreatePlane(item.id + "-surface", { size: 1 }, scene);
       item.mesh.parent = parent.mesh;
       item.mesh.isPickable = false;
+      item.mesh.alwaysSelectAsActiveMesh = true;
       const material = new BABYLON.StandardMaterial(item.id + "-material", scene);
       material.disableLighting = true;
       material.backFaceCulling = false;
       material.useAlphaFromDiffuseTexture = true;
       material.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND;
       material.specularColor = BABYLON.Color3.Black();
+      material.emissiveColor = BABYLON.Color3.White();
       item.mesh.material = material;
       item.textureMaterial = material;
     }
+
+    const positions = {
+      x: [face.sign * (sx + offset), 0, 0],
+      y: [0, face.sign * (sy + offset), 0],
+      z: [0, 0, face.sign * (sz + offset)]
+    };
     item.mesh.parent = parent.mesh;
-    item.mesh.position.set(...face.position);
+    item.mesh.position.set(...positions[face.axis]);
     item.mesh.rotation.set(...face.rotation);
+    item.mesh.scaling.set(dimensions[0], dimensions[1], 1);
     item.mesh.isVisible = Boolean(item.properties.Enabled && item.properties.ImageData);
+
     const material = item.textureMaterial || item.mesh.material;
     material.alpha = 1 - BABYLON.Scalar.Clamp(Number(item.properties.ImageTransparency || 0), 0, 1);
-    const size = BABYLON.Scalar.Clamp(Number(item.properties.Size || 2), 0.1, 100);
+    const tileSize = BABYLON.Scalar.Clamp(Number(item.properties.Size || 2), 0.1, 100);
+
+    if (item.textureLoadToken) item.textureLoadToken++;
+    else item.textureLoadToken = 1;
+    const loadToken = item.textureLoadToken;
+
     if (material.diffuseTexture) {
       material.diffuseTexture.dispose();
       material.diffuseTexture = null;
     }
-    if (item.properties.ImageData) {
-      const texture = new BABYLON.Texture(item.properties.ImageData, scene, false, false, BABYLON.Texture.TRILINEAR_SAMPLINGMODE,
-        () => {
-          texture.hasAlpha = true;
-          texture.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
-          texture.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
-          texture.uScale = 2 / size;
-          texture.vScale = 2 / size;
-          item.mesh.isVisible = Boolean(item.properties.Enabled);
-        },
-        () => log("Não foi possível carregar a textura " + item.name + ".", "error"));
-      texture.hasAlpha = true;
-      material.diffuseTexture = texture;
-    }
+    if (!item.properties.ImageData) return;
+
+    const image = new Image();
+    image.onload = () => {
+      if (item.textureLoadToken !== loadToken || !item.mesh || item.mesh.isDisposed()) return;
+      const textureSize = 1024;
+      const dynamicTexture = new BABYLON.DynamicTexture(item.id + "-image", { width: textureSize, height: textureSize }, scene, true);
+      dynamicTexture.hasAlpha = true;
+      dynamicTexture.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+      dynamicTexture.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+      const context = dynamicTexture.getContext();
+      context.clearRect(0, 0, textureSize, textureSize);
+      const repeat = Math.max(1, Math.min(20, Math.round(2 / tileSize)));
+      const tile = textureSize / repeat;
+      for (let x = 0; x < repeat; x++) {
+        for (let y = 0; y < repeat; y++) context.drawImage(image, x * tile, y * tile, tile, tile);
+      }
+      dynamicTexture.update(false);
+      if (material.diffuseTexture) material.diffuseTexture.dispose();
+      material.diffuseTexture = dynamicTexture;
+      item.mesh.isVisible = Boolean(item.properties.Enabled);
+    };
+    image.onerror = () => {
+      if (item.textureLoadToken === loadToken) log("Não foi possível carregar a imagem " + (item.properties.ImageName || item.name) + ".", "error");
+    };
+    image.src = item.properties.ImageData;
   }
 
   function registerObject(object) {
