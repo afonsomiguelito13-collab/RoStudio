@@ -32,6 +32,9 @@
     .client-mode .transform-tools { display:none; }
     .transform-button { width:48px; height:46px; flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:3px 2px; border:1px solid transparent; border-radius:7px; background:transparent; color:#aaa; cursor:pointer; }
     .transform-button i { font-size:18px; line-height:19px; }
+    .tool-button i,.mini-button i { margin-right:5px; font-size:14px; vertical-align:-1px; }
+    .tool-button.icon i { margin:0; font-size:18px; }
+    .mini-button i { margin:0; font-size:15px; }
     .transform-button span { font-size:9px; line-height:11px; font-weight:600; }
     .transform-button.active { background:#263b60; border-color:#4b78c8; color:#fff; }
     .transform-button:disabled { opacity:.38; cursor:not-allowed; }
@@ -92,6 +95,8 @@
     .add-menu.open { display:grid; gap:3px; }
     .add-menu button { border:0; border-radius:4px; background:transparent; color:#eee; padding:8px 9px; text-align:left; font-size:12px; }
     .add-menu button:hover { background:#343434; }
+    .add-menu button { display:flex; align-items:center; gap:9px; width:100%; }
+    .add-menu button i { width:18px; color:#aeb8c7; font-size:16px; }
     .panel-head { min-height:48px; flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 10px; border-bottom:1px solid #333; font-size:13px; font-weight:700; white-space:nowrap; }
     .panel-actions { display:flex; gap:5px; }
     .mini-button { border:1px solid #414141; border-radius:5px; background:#222; color:#eee; padding:5px 8px; font-size:11px; }
@@ -162,26 +167,18 @@
     <span class="mode" id="mode-label">Editor</span>
     <div class="actions">
       <div class="transform-tools" aria-label="Ferramentas de transformação">
-        <button class="transform-button active" id="move-tool" type="button" disabled><i class="ti ti-arrows-move" aria-hidden="true"></i><span>Move</span></button>
+        <button class="transform-button active" id="select-tool" type="button"><i class="ti ti-pointer" aria-hidden="true"></i><span>Select</span></button>
+        <button class="transform-button" id="move-tool" type="button" disabled><i class="ti ti-arrows-move" aria-hidden="true"></i><span>Move</span></button>
         <button class="transform-button" id="size-tool" type="button" disabled><i class="ti ti-box-model" aria-hidden="true"></i><span>Size</span></button>
         <button class="transform-button" id="rotate-tool" type="button" disabled><i class="ti ti-rotate-3d" aria-hidden="true"></i><span>Rotate</span></button>
       </div>
-      <div class="insert-wrap">
-        <button class="tool-button" id="insert-button" type="button" aria-expanded="false" aria-controls="insert-menu">Adicionar +</button>
-        <div class="insert-menu" id="insert-menu" role="menu">
-          <button type="button" data-insert="Part" role="menuitem"><i class="ti ti-cube" aria-hidden="true"></i><span><strong>Part</strong><small>Adicionar uma peça 3D</small></span></button>
-          <button type="button" data-insert="Script" role="menuitem"><i class="ti ti-code" aria-hidden="true"></i><span><strong>Script</strong><small>Criar um script</small></span></button>
-          <button type="button" data-insert="LocalScript" role="menuitem"><i class="ti ti-terminal-2" aria-hidden="true"></i><span><strong>LocalScript</strong><small>Criar um script local</small></span></button>
-          <button type="button" data-insert="Folder" role="menuitem"><i class="ti ti-folder" aria-hidden="true"></i><span><strong>Pasta</strong><small>Organizar objetos no Explorer</small></span></button>
-        </div>
-      </div>
-      <button class="tool-button" id="console-button" type="button">Console</button>
-      <button class="tool-button" id="save-project" type="button">Save</button>
-      <button class="tool-button exit" id="exit-editor" type="button">Sair</button>
-      <button class="tool-button icon" id="settings-button" type="button" aria-label="Game Settings">|||</button>
-      <button class="tool-button icon" id="explorer-button" type="button" aria-label="Explorer">|||</button>
-      <button class="tool-button primary" id="run-button" type="button">Run</button>
-      <button class="tool-button stop" id="stop-button" type="button" hidden>Parar</button>
+      <button class="tool-button" id="console-button" type="button"><i class="ti ti-terminal-2"></i> Console</button>
+      <button class="tool-button" id="save-project" type="button"><i class="ti ti-device-floppy"></i> Save</button>
+      <button class="tool-button exit" id="exit-editor" type="button"><i class="ti ti-door-exit"></i> Sair</button>
+      <button class="tool-button icon" id="settings-button" type="button" aria-label="Game Settings"><i class="ti ti-settings"></i></button>
+      <button class="tool-button icon" id="explorer-button" type="button" aria-label="Explorer"><i class="ti ti-list-tree"></i></button>
+      <button class="tool-button primary" id="run-button" type="button"><i class="ti ti-player-play"></i> Run</button>
+      <button class="tool-button stop" id="stop-button" type="button" hidden><i class="ti ti-player-stop"></i> Parar</button>
     </div>
   </header>
   <main id="viewport">
@@ -197,11 +194,12 @@
     </section>
     <div class="status" id="render-status">A iniciar motor…</div>
     <aside class="side-panel" id="explorer-panel">
-      <div class="panel-head"><span>Explorer</span><div class="panel-actions"><button class="mini-button" id="add-object" type="button" aria-label="Adicionar objeto">+</button><button class="mini-button" id="rename-object" type="button">Rename</button><button class="mini-button" id="delete-object" type="button">Delete</button><button class="mini-button" id="close-explorer" type="button">×</button></div></div>
+      <div class="panel-head"><span><i class="ti ti-list-tree"></i> Explorer</span><div class="panel-actions"><button class="mini-button" id="add-object" type="button" aria-label="Adicionar objeto"><i class="ti ti-plus"></i></button><button class="mini-button" id="rename-object" type="button" aria-label="Renomear"><i class="ti ti-pencil"></i></button><button class="mini-button" id="delete-object" type="button" aria-label="Apagar"><i class="ti ti-trash"></i></button><button class="mini-button" id="close-explorer" type="button" aria-label="Fechar"><i class="ti ti-x"></i></button></div></div>
       <div class="add-menu" id="add-menu">
-        <button type="button" data-create="Part">▧ &nbsp; Part</button>
-        <button type="button" data-create="Script">≡ &nbsp; Script</button>
-        <button type="button" data-create="LocalScript">⌘ &nbsp; LocalScript</button>
+        <button type="button" data-create="Part"><i class="ti ti-cube"></i> Part</button>
+        <button type="button" data-create="Script"><i class="ti ti-code"></i> Script</button>
+        <button type="button" data-create="LocalScript"><i class="ti ti-terminal-2"></i> LocalScript</button>
+        <button type="button" data-create="Folder"><i class="ti ti-folder"></i> Pasta</button>
       </div>
       <div class="tree" id="explorer-tree"></div>
     </aside>
