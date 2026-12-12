@@ -17,6 +17,7 @@
   let camera;
   let gizmoManager = null;
   let transformMode = "move";
+  let highlightLayer = null;
   let playerRoot;
   let playerCollider = null;
   let baseplateMesh = null;
@@ -58,6 +59,7 @@
 
   function setMode(nextMode) {
     mode = nextMode;
+    if (mode === "client" && highlightLayer) highlightLayer.removeAllMeshes();
     const client = mode === "client";
     modeLabel.textContent = client ? "Client" : "Editor";
     modeLabel.classList.toggle("client", client);
@@ -335,6 +337,8 @@
     camera.touchAngularSensibility = 3200;
     camera.attachControl(canvas, true);
     scene.collisionsEnabled = true;
+    highlightLayer = new BABYLON.HighlightLayer("SelectionHighlight", scene);
+    highlightLayer.outerGlow = false;
     gizmoManager = new BABYLON.GizmoManager(scene);
     gizmoManager.usePointerToAttachGizmos = false;
     gizmoManager.positionGizmoEnabled = true;
@@ -381,6 +385,16 @@
       else camera.position.addInPlace(direction.scale(zoom));
     }, { passive: false });
     canvas.addEventListener("pointerdown", event => {
+      if (mode === "editor" && transformMode === "select") {
+        const rect = canvas.getBoundingClientRect();
+        const x = (event.clientX - rect.left) * engine.getRenderWidth() / rect.width;
+        const y = (event.clientY - rect.top) * engine.getRenderHeight() / rect.height;
+        const pick = scene.pick(x, y, mesh => [...objectStore.values()].some(item => item.className === "Part" && item.mesh === mesh && item.properties.CanQuery !== false));
+        if (pick?.hit && pick.pickedMesh) {
+          const item = [...objectStore.values()].find(candidate => candidate.mesh === pick.pickedMesh);
+          if (item) selectObject(item.id);
+        }
+      }
       if (mode === "client" || event.pointerType === "touch") {
         if (mode === "client") canvas.setPointerCapture(event.pointerId);
         touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -593,26 +607,15 @@
         indent.className = "tree-indent";
         const icon = document.createElement("span");
         icon.className = "tree-icon";
-        const iconPaths = {
-          Workspace: '<path d="M3 10 12 3l9 7v10H3z"/><path d="M9 20v-6h6v6"/>',
-          ReplicatedStorage: '<path d="M4 7 12 3l8 4-8 4z"/><path d="M4 7v10l8 4 8-4V7M12 11v10"/>',
-          ServerStorage: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
-          ServerScriptService: '<path d="m8 6-5 6 5 6M16 6l5 6-5 6M14 4l-4 16"/>',
-          StarterGui: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>',
-          StarterPack: '<path d="M4 8h16l-1 12H5z"/><path d="M9 8V5a3 3 0 0 1 6 0v3"/>',
-          StarterPlayer: '<circle cx="12" cy="7" r="3"/><path d="M5 21a7 7 0 0 1 14 0"/>',
-          Lighting: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
-          Players: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0m2-9a3 3 0 1 0 0-6m1 9a5 5 0 0 1 3 6"/>',
-          Part: '<rect x="4" y="4" width="16" height="16" rx="1"/>',
-          Folder: '<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-          Model: '<path d="m12 3 9 5-9 5-9-5z"/><path d="M3 8v9l9 5 9-5V8m-9 5v9"/>',
-          Script: '<path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/>',
-          LocalScript: '<path d="M12 3v18m-6-6 6 6 6-6"/>',
-          Weld: '<circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/><path d="M10 12h4"/>',
-          WeldConstraint: '<circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><path d="M8 12h8"/>'
+        const iconClasses = {
+          Workspace: "ti-home", ReplicatedStorage: "ti-database", ServerStorage: "ti-archive",
+          ServerScriptService: "ti-code", StarterGui: "ti-layout", StarterPack: "ti-backpack",
+          StarterPlayer: "ti-user", Lighting: "ti-sun", Players: "ti-users", Part: "ti-cube",
+          Folder: "ti-folder", Model: "ti-box-multiple", Script: "ti-file-code",
+          LocalScript: "ti-terminal-2", Weld: "ti-link", WeldConstraint: "ti-link"
         };
-        const path = iconPaths[item.name] || iconPaths[item.className] || '<circle cx="12" cy="12" r="8"/>';
-        icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg>';
+        const iconClass = iconClasses[item.name] || iconClasses[item.className] || "ti-circle";
+        icon.innerHTML = '<i class="ti ' + iconClass + '" aria-hidden="true"></i>';
         const name = document.createElement("span");
         name.className = "tree-name";
         name.textContent = item.name;
@@ -634,6 +637,11 @@
 
   function selectObject(id) {
     selectedObjectId = id;
+    if (highlightLayer) {
+      highlightLayer.removeAllMeshes();
+      const selected = objectStore.get(id);
+      if (selected?.className === "Part" && selected.mesh && !selected.mesh.isDisposed()) highlightLayer.addMesh(selected.mesh, new BABYLON.Color3(0.2, 0.55, 1));
+    }
     const item = objectStore.get(id);
     renderExplorer();
     renderProperties(item);
@@ -645,6 +653,7 @@
     const item = objectStore.get(selectedObjectId);
     const mesh = item?.mesh && !item.mesh.isDisposed() ? item.mesh : null;
     const canTransform = mode === "editor" && Boolean(mesh && item.className === "Part");
+    document.getElementById("select-tool").classList.toggle("active", transformMode === "select");
     document.getElementById("move-tool").disabled = !canTransform;
     document.getElementById("size-tool").disabled = !canTransform;
     document.getElementById("rotate-tool").disabled = !canTransform;
@@ -936,6 +945,10 @@
     }
   }
 
+  document.getElementById("select-tool").addEventListener("click", () => {
+    transformMode = "select";
+    updateTransformGizmo();
+  });
   document.getElementById("move-tool").addEventListener("click", () => {
     transformMode = "move";
     updateTransformGizmo();
@@ -947,26 +960,6 @@
   document.getElementById("rotate-tool").addEventListener("click", () => {
     transformMode = "rotate";
     updateTransformGizmo();
-  });
-  const insertButton = document.getElementById("insert-button");
-  const insertMenu = document.getElementById("insert-menu");
-  insertButton.addEventListener("click", () => {
-    const open = insertMenu.classList.toggle("open");
-    insertButton.setAttribute("aria-expanded", String(open));
-  });
-  insertMenu.querySelectorAll("[data-insert]").forEach(button => {
-    button.addEventListener("click", () => {
-      createObject(button.dataset.insert);
-      insertMenu.classList.remove("open");
-      insertButton.setAttribute("aria-expanded", "false");
-      if (button.dataset.insert === "Folder") document.getElementById("explorer-panel").classList.add("open");
-    });
-  });
-  document.addEventListener("pointerdown", event => {
-    if (!insertMenu.contains(event.target) && event.target !== insertButton) {
-      insertMenu.classList.remove("open");
-      insertButton.setAttribute("aria-expanded", "false");
-    }
   });
   document.getElementById("console-button").addEventListener("click", () => {
     consolePanel.classList.toggle("open");
@@ -1010,6 +1003,7 @@
     button.addEventListener("click", () => {
       createObject(button.dataset.create);
       addMenu.classList.remove("open");
+      document.getElementById("explorer-panel").classList.add("open");
     });
   });
   document.addEventListener("pointerdown", event => {
