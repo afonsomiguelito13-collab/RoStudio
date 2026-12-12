@@ -14,7 +14,7 @@
     ul, ol, li { list-style: none; margin: 0; padding: 0; }
     li::marker { content: ""; }
     #renderCanvas { background: #777777; }
-    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    html, body { width: 100%; height: 100%; height: 100dvh; margin: 0; overflow: hidden; }
     body { background: #111111; }
     button { font: inherit; }
     .topbar {
@@ -119,6 +119,27 @@
       .joystick { width: 132px; height: 132px; left: 17px; bottom: 22px; }
       .stick { width: 54px; height: 54px; margin: -27px; }
       .jump-button { width: 68px; height: 68px; right: 20px; bottom: 30px; }
+    }
+    @media (max-width: 900px), (max-height: 500px) {
+      .topbar { height:52px; padding:0 9px; gap:8px; overflow:hidden; }
+      #viewport { top:52px; }
+      .brand { flex:none; gap:5px; }
+      .brand img { width:25px; height:25px; }
+      .actions { min-width:0; flex:1; gap:5px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
+      .actions::-webkit-scrollbar { display:none; }
+      .actions > * { flex:none; }
+      .tool-button { min-height:32px; padding:0 8px; font-size:10px; }
+      .transform-button { min-height:32px; padding:0 8px; font-size:10px; }
+      .side-panel { top:52px; bottom:auto; height:calc(100dvh - 52px - env(safe-area-inset-bottom)); max-height:calc(100dvh - 52px - env(safe-area-inset-bottom)); width:min(360px, 92vw); }
+      .panel-head { flex-wrap:wrap; gap:6px; padding:6px 9px; }
+      .panel-actions { gap:4px; }
+      .mini-button { padding:6px 7px; }
+      .tree { min-height:0; overscroll-behavior:contain; }
+      .properties { max-height:42dvh; padding-bottom:env(safe-area-inset-bottom); }
+      .property-list { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+      .settings-dialog { height:100dvh; overflow-y:auto; }
+      .joystick { bottom:calc(18px + env(safe-area-inset-bottom)); }
+      .jump-button { bottom:calc(25px + env(safe-area-inset-bottom)); }
     }
   </style>
 </head>
