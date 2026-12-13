@@ -10,6 +10,16 @@
   const stick = document.getElementById("stick");
   const jumpButton = document.getElementById("jump-button");
   const joystickLabel = document.getElementById("joystick-label");
+  const scriptEditor = document.getElementById("script-editor");
+  const scriptEditorTitle = document.getElementById("script-editor-title");
+  const scriptEditorKind = document.getElementById("script-editor-kind");
+  const scriptSaveState = document.getElementById("script-save-state");
+  const scriptSource = document.getElementById("script-source");
+  const scriptHighlight = document.getElementById("script-highlight");
+  const scriptGutter = document.getElementById("script-gutter");
+  const scriptPosition = document.getElementById("script-position");
+  let activeScriptId = null;
+  let scriptDirty = false;
   const BABYLON = window.BABYLON;
 
   let engine;
@@ -599,7 +609,7 @@
     const sy = Math.max(0.05, Math.abs(parent.mesh.scaling.y));
     const sz = Math.max(0.05, Math.abs(parent.mesh.scaling.z));
     const offset = 0.006;
-    const dimensions = face.axis === "x" ? [sz * 2, sy * 2]
+    const worldDimensions = face.axis === "x" ? [sz * 2, sy * 2]
       : face.axis === "y" ? [sx * 2, sz * 2]
       : [sx * 2, sy * 2];
 
@@ -620,14 +630,14 @@
     }
 
     const positions = {
-      x: [face.sign * (sx + offset), 0, 0],
-      y: [0, face.sign * (sy + offset), 0],
-      z: [0, 0, face.sign * (sz + offset)]
+      x: [face.sign * (1 + offset), 0, 0],
+      y: [0, face.sign * (1 + offset), 0],
+      z: [0, 0, face.sign * (1 + offset)]
     };
     item.mesh.parent = parent.mesh;
     item.mesh.position.set(...positions[face.axis]);
     item.mesh.rotation.set(...face.rotation);
-    item.mesh.scaling.set(dimensions[0], dimensions[1], 1);
+    item.mesh.scaling.set(2, 2, 1);
     item.mesh.isVisible = Boolean(item.properties.Enabled && item.properties.ImageData);
 
     const material = item.textureMaterial || item.mesh.material;
@@ -654,10 +664,12 @@
       dynamicTexture.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
       const context = dynamicTexture.getContext();
       context.clearRect(0, 0, textureSize, textureSize);
-      const repeat = Math.max(1, Math.min(20, Math.round(2 / tileSize)));
-      const tile = textureSize / repeat;
-      for (let x = 0; x < repeat; x++) {
-        for (let y = 0; y < repeat; y++) context.drawImage(image, x * tile, y * tile, tile, tile);
+      const repeatX = Math.max(1, Math.min(50, Math.round(worldDimensions[0] / tileSize)));
+      const repeatY = Math.max(1, Math.min(50, Math.round(worldDimensions[1] / tileSize)));
+      const tileWidth = textureSize / repeatX;
+      const tileHeight = textureSize / repeatY;
+      for (let x = 0; x < repeatX; x++) {
+        for (let y = 0; y < repeatY; y++) context.drawImage(image, x * tileWidth, y * tileHeight, tileWidth, tileHeight);
       }
       dynamicTexture.update(false);
       if (material.diffuseTexture) material.diffuseTexture.dispose();
@@ -712,7 +724,10 @@
         name.className = "tree-name";
         name.textContent = item.name;
         row.append(indent, icon, name);
-        row.addEventListener("click", () => selectObject(item.id));
+        row.addEventListener("click", () => {
+          selectObject(item.id);
+          if (item.className === "Script" || item.className === "LocalScript") openScriptEditor(item);
+        });
         row.addEventListener("contextmenu", event => {
           event.preventDefault();
           selectObject(item.id);
@@ -771,6 +786,138 @@
     item.properties.Rotation = [mesh.rotation.x, mesh.rotation.y, mesh.rotation.z].map(v => Number((v * 180 / Math.PI).toFixed(1))).join(", ");
     if (document.getElementById("properties-panel").classList.contains("open")) renderProperties(item);
   }
+
+  function escapeCodeHtml(value) {
+    return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function highlightLuau(code) {
+    const keywords = new Set(["and","break","continue","do","else","elseif","end","export","false","for","function","if","in","local","nil","not","or","repeat","return","then","true","type","until","while"]);
+    const builtins = new Set(["assert","collectgarbage","error","getmetatable","ipairs","next","pairs","pcall","print","rawequal","rawget","rawlen","rawset","select","setmetatable","tonumber","tostring","type","typeof","unpack","xpcall","warn","require"]);
+    const globals = new Set(["game","workspace","script","task","math","string","table","os","coroutine","debug","utf8","buffer","plugin","shared","_G"]);
+    const types = new Set(["Instance","Vector2","Vector3","CFrame","Color3","UDim","UDim2","BrickColor","Enum","RaycastParams","RaycastResult","TweenInfo","Random","DateTime","Region3","OverlapParams"]);
+    const pattern = /\s+|--\[\[[\s\S]*?\]\]|--[^\n]*|\[\[[\s\S]*?\]\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+(?:\.\d+)?\b|[A-Za-z_][A-Za-z0-9_]*|[^\s]/gy;
+    let output = "";
+    let match;
+    while ((match = pattern.exec(code))) {
+      const token = match[0];
+      let className = "";
+      if (/^--/.test(token)) className = "luau-comment";
+      else if (/^(["']|\[\[)/.test(token)) className = "luau-string";
+      else if (/^\d/.test(token)) className = "luau-number";
+      else if (/^[A-Za-z_]/.test(token)) {
+        if (keywords.has(token)) className = "luau-keyword";
+        else if (builtins.has(token)) className = "luau-builtin";
+        else if (globals.has(token)) className = "luau-global";
+        else if (types.has(token)) className = "luau-type";
+      }
+      const escaped = escapeCodeHtml(token);
+      output += className ? '<span class="' + className + '">' + escaped + "</span>" : escaped;
+    }
+    return output || " ";
+  }
+
+  function refreshScriptEditor() {
+    const code = scriptSource.value;
+    scriptHighlight.innerHTML = highlightLuau(code);
+    scriptGutter.textContent = Array.from({ length: code.split("\n").length }, (_, index) => index + 1).join("\n");
+    scriptHighlight.style.transform = "translate(" + -scriptSource.scrollLeft + "px," + -scriptSource.scrollTop + "px)";
+    const before = code.slice(0, scriptSource.selectionStart);
+    const line = before.split("\n").length;
+    const column = before.length - before.lastIndexOf("\n");
+    scriptPosition.textContent = "Linha " + line + ", coluna " + column;
+  }
+
+  function openScriptEditor(item) {
+    if (!item || !["Script", "LocalScript"].includes(item.className)) return;
+    activeScriptId = item.id;
+    scriptEditorTitle.textContent = item.name;
+    scriptEditorKind.textContent = item.className + " · Luau";
+    scriptSource.value = typeof item.properties.Source === "string" ? item.properties.Source : "";
+    scriptDirty = false;
+    scriptSaveState.textContent = item.properties.Source ? "Guardado" : "Novo script";
+    scriptEditor.classList.add("open");
+    scriptEditor.setAttribute("aria-hidden", "false");
+    refreshScriptEditor();
+  }
+
+  function saveActiveScript() {
+    if (!objectStore.has(activeScriptId)) return;
+    const item = objectStore.get(activeScriptId);
+    item.properties.Source = scriptSource.value;
+    try {
+      saveProject(false);
+      scriptDirty = false;
+      scriptSaveState.textContent = "Guardado";
+    } catch (error) {
+      scriptSaveState.textContent = "Erro ao guardar";
+      log("Não foi possível guardar o script: " + error.message, "error");
+    }
+  }
+
+  function closeScriptEditor() {
+    if (scriptDirty && !confirm("Tens alterações por guardar. Queres fechar sem guardar?")) return;
+    scriptEditor.classList.remove("open");
+    scriptEditor.setAttribute("aria-hidden", "true");
+    activeScriptId = null;
+    scriptDirty = false;
+    scriptSource.blur();
+  }
+
+  scriptSource.addEventListener("input", () => {
+    scriptDirty = true;
+    scriptSaveState.textContent = "Alterações por guardar";
+    refreshScriptEditor();
+  });
+  scriptSource.addEventListener("scroll", refreshScriptEditor);
+  scriptSource.addEventListener("click", refreshScriptEditor);
+  scriptSource.addEventListener("keyup", refreshScriptEditor);
+  scriptSource.addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      saveActiveScript();
+      return;
+    }
+    if (event.key === "Tab") {
+      event.preventDefault();
+      const start = scriptSource.selectionStart;
+      const end = scriptSource.selectionEnd;
+      if (event.shiftKey && start === end) {
+        const lineStart = scriptSource.value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+        const spaces = scriptSource.value.slice(lineStart, start).match(/^ {1,2}/);
+        if (spaces) {
+          scriptSource.setRangeText("", lineStart, lineStart + spaces[0].length, "end");
+          scriptSource.setSelectionRange(start - spaces[0].length, start - spaces[0].length);
+        }
+      } else {
+        scriptSource.setRangeText("  ", start, end, "end");
+      }
+      scriptDirty = true;
+      scriptSaveState.textContent = "Alterações por guardar";
+      refreshScriptEditor();
+      return;
+    }
+    if (event.key === "Enter" && scriptSource.selectionStart === scriptSource.selectionEnd) {
+      const start = scriptSource.selectionStart;
+      const lineStart = scriptSource.value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+      const line = scriptSource.value.slice(lineStart, start);
+      const indent = (line.match(/^\s*/) || [""])[0];
+      const extra = /(?:\bthen|\bdo|\bfunction\b|\{)\s*$/.test(line) ? "  " : "";
+      event.preventDefault();
+      scriptSource.setRangeText("\n" + indent + extra, start, start, "end");
+      scriptDirty = true;
+      scriptSaveState.textContent = "Alterações por guardar";
+      refreshScriptEditor();
+    }
+  });
+  document.getElementById("script-save").addEventListener("click", saveActiveScript);
+  document.getElementById("script-close").addEventListener("click", closeScriptEditor);
+  document.addEventListener("keydown", event => {
+    if (scriptEditor.classList.contains("open") && event.key === "Escape") {
+      event.preventDefault();
+      closeScriptEditor();
+    }
+  });
 
   function propertyDefinitions(item) {
     const common = { Name: "text", Parent: "parent" };
@@ -994,7 +1141,7 @@
       object.properties = { Color: "#a6a6a6", Anchored: true, CanCollide: true, CanTouch: true, CanQuery: true,
         Size: "2, 2, 2", Position: "0, 1, 0", Rotation: "0, 0, 0", Transparency: 0, Material: "Plastic" };
     } else if (className === "Script" || className === "LocalScript") {
-      object.properties = { Enabled: true, Runnable: true };
+      object.properties = { Enabled: true, Runnable: true, Source: "" };
     } else if (className === "Texture") {
       object.properties = { Enabled: true, ImageTransparency: 0, ImageData: "", ImageName: "", Size: 2, Face: "Front" };
     } else if (className === "Folder") {
@@ -1007,6 +1154,7 @@
     registerObject(object);
     if (className === "Texture") updateTextureVisual(object);
     selectObject(id);
+    if (className === "Script" || className === "LocalScript") openScriptEditor(object);
     log(className + " criado" + (className === "Texture" ? " na Part selecionada." : " no Workspace."));
   }
 
@@ -1037,6 +1185,12 @@
   }
 
   function saveProject(downloadFile = true) {
+    if (activeScriptId) {
+      const activeScript = objectStore.get(activeScriptId);
+      if (activeScript) activeScript.properties.Source = scriptSource.value;
+      scriptDirty = false;
+      if (scriptEditor.classList.contains("open")) scriptSaveState.textContent = "Guardado";
+    }
     const payload = {
       format: "RoStudioPlace",
       formatVersion: 1,
@@ -1052,7 +1206,7 @@
       link.href = url;
       link.download = (gameSettings.name || "RoStudio").replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\\s+/g, "-") + ".rbxl";
       link.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
     log(downloadFile ? "Projeto guardado e exportado como .rbxl." : "Projeto guardado localmente.");
   }
