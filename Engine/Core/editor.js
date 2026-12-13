@@ -660,17 +660,14 @@
       const textureSize = 1024;
       const dynamicTexture = new BABYLON.DynamicTexture(item.id + "-image", { width: textureSize, height: textureSize }, scene, true);
       dynamicTexture.hasAlpha = true;
-      dynamicTexture.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
-      dynamicTexture.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+      dynamicTexture.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;
+      dynamicTexture.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
       const context = dynamicTexture.getContext();
       context.clearRect(0, 0, textureSize, textureSize);
-      const repeatX = Math.max(1, Math.min(50, Math.round(worldDimensions[0] / tileSize)));
-      const repeatY = Math.max(1, Math.min(50, Math.round(worldDimensions[1] / tileSize)));
-      const tileWidth = textureSize / repeatX;
-      const tileHeight = textureSize / repeatY;
-      for (let x = 0; x < repeatX; x++) {
-        for (let y = 0; y < repeatY; y++) context.drawImage(image, x * tileWidth, y * tileHeight, tileWidth, tileHeight);
-      }
+      const aspect = image.width / image.height;
+      const drawWidth = aspect >= 1 ? textureSize : textureSize * aspect;
+      const drawHeight = aspect >= 1 ? textureSize / aspect : textureSize;
+      context.drawImage(image, (textureSize - drawWidth) / 2, (textureSize - drawHeight) / 2, drawWidth, drawHeight);
       dynamicTexture.update(false);
       if (material.diffuseTexture) material.diffuseTexture.dispose();
       material.diffuseTexture = dynamicTexture;
