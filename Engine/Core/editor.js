@@ -642,7 +642,6 @@
 
     const material = item.textureMaterial || item.mesh.material;
     material.alpha = 1 - BABYLON.Scalar.Clamp(Number(item.properties.ImageTransparency || 0), 0, 1);
-    const tileSize = BABYLON.Scalar.Clamp(Number(item.properties.Size || 2), 0.1, 100);
 
     if (item.textureLoadToken) item.textureLoadToken++;
     else item.textureLoadToken = 1;
