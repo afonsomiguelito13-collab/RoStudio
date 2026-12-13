@@ -822,6 +822,7 @@
     scriptHighlight.innerHTML = highlightLuau(code);
     scriptGutter.textContent = Array.from({ length: code.split("\n").length }, (_, index) => index + 1).join("\n");
     scriptHighlight.style.transform = "translate(" + -scriptSource.scrollLeft + "px," + -scriptSource.scrollTop + "px)";
+    scriptGutter.style.transform = "translateY(" + -scriptSource.scrollTop + "px)";
     const before = code.slice(0, scriptSource.selectionStart);
     const line = before.split("\n").length;
     const column = before.length - before.lastIndexOf("\n");
@@ -1204,7 +1205,7 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = (gameSettings.name || "RoStudio").replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\\s+/g, "-") + ".rbxl";
+      link.download = (gameSettings.name || "RoStudio").replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\s+/g, "-") + ".rbxl";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
