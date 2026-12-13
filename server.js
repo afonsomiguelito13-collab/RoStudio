@@ -3,7 +3,34 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 
 const root = __dirname;
-const port = Number(process.env.PORT) || 3000;
+
+function readPort() {
+  const args = process.argv.slice(2);
+  let cliPort = null;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--port") cliPort = args[++i];
+    else if (args[i].startsWith("--port=")) cliPort = args[i].slice("--port=".length);
+  }
+
+  const rawPort = cliPort ?? process.env.PORT ?? "3000";
+  if (!/^\\d+$/.test(String(rawPort))) {
+    throw new Error("Porta inválida. Usa um número entre 1 e 65535.");
+  }
+
+  const value = Number(rawPort);
+  if (!Number.isInteger(value) || value < 1 || value > 65535) {
+    throw new Error("Porta inválida. Usa um número entre 1 e 65535.");
+  }
+  return value;
+}
+
+let port;
+try {
+  port = readPort();
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
