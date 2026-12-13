@@ -168,7 +168,7 @@
     .script-editor-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
     .script-save-state{color:#929292;font-size:10px;white-space:nowrap}
     .script-code{display:flex;flex:1;min-height:0;background:#111}
-    .script-gutter{width:48px;flex:none;margin:0;padding:16px 10px 24px 0;overflow:hidden;background:#141414;border-right:1px solid #292929;color:#656565;text-align:right;white-space:pre;user-select:none;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}
+    .script-gutter-wrap{width:48px;flex:none;overflow:hidden;background:#141414;border-right:1px solid #292929}.script-gutter{margin:0;padding:16px 10px 24px 0;color:#656565;text-align:right;white-space:pre;user-select:none;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}
     .script-stage{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}
     .script-highlight,.script-source{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:16px 18px 24px;border:0;white-space:pre;overflow-wrap:normal;tab-size:2;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:0}
     .script-highlight{min-width:100%;color:#d4d4d4;pointer-events:none;transform:translate(0,0)}
@@ -176,7 +176,7 @@
     .script-source::selection{background:rgba(77,126,207,.42);color:transparent}
     .luau-keyword{color:#c792ea}.luau-string{color:#a5d6a7}.luau-comment{color:#777f89;font-style:italic}.luau-number{color:#f0b879}.luau-builtin{color:#82aaff}.luau-global{color:#80cbc4}.luau-type{color:#ffcb6b}
     .script-editor-footer{min-height:27px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:#171717;border-top:1px solid #303030;color:#929292;font-size:10px}
-    @media(max-width:600px),(max-height:500px){.script-editor-header{min-height:50px;padding:0 9px;gap:7px}.script-editor-title{gap:6px}.script-editor-title strong{max-width:32vw;font-size:12px}.script-editor-actions{gap:5px}.script-save-state{display:none}.script-editor-actions .tool-button{min-height:32px;padding:0 9px;font-size:10px}.script-gutter{width:38px;padding-right:7px;font-size:12px}.script-highlight,.script-source{padding:13px 12px 20px;font-size:12px}}
+    @media(max-width:600px),(max-height:500px){.script-editor-header{min-height:50px;padding:0 9px;gap:7px}.script-editor-title{gap:6px}.script-editor-title strong{max-width:32vw;font-size:12px}.script-editor-actions{gap:5px}.script-save-state{display:none}.script-editor-actions .tool-button{min-height:32px;padding:0 9px;font-size:10px}.script-gutter-wrap{width:38px}.script-gutter{padding-right:7px;font-size:12px}.script-highlight,.script-source{padding:13px 12px 20px;font-size:12px}}
   </style>
 </head>
 <body>
@@ -243,7 +243,7 @@
         <div class="script-editor-title"><i class="ti ti-file-code" aria-hidden="true"></i><div><strong id="script-editor-title">Script</strong><small id="script-editor-kind">Script · Luau</small></div></div>
         <div class="script-editor-actions"><span class="script-save-state" id="script-save-state">Guardado</span><button class="tool-button primary" id="script-save" type="button"><i class="ti ti-device-floppy"></i> Guardar</button><button class="tool-button icon" id="script-close" type="button" aria-label="Fechar editor"><i class="ti ti-x"></i></button></div>
       </header>
-      <div class="script-code"><pre class="script-gutter" id="script-gutter" aria-hidden="true">1</pre><div class="script-stage"><pre class="script-highlight" id="script-highlight" aria-hidden="true"></pre><textarea class="script-source" id="script-source" aria-label="Código Luau" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div></div>
+      <div class="script-code"><div class="script-gutter-wrap"><pre class="script-gutter" id="script-gutter" aria-hidden="true">1</pre></div><div class="script-stage"><pre class="script-highlight" id="script-highlight" aria-hidden="true"></pre><textarea class="script-source" id="script-source" aria-label="Código Luau" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div></div>
       <footer class="script-editor-footer"><span>Luau</span><span id="script-position">Linha 1, coluna 1</span></footer>
     </section>
   </main>
