@@ -642,6 +642,7 @@
 
     const material = item.textureMaterial || item.mesh.material;
     material.alpha = 1 - BABYLON.Scalar.Clamp(Number(item.properties.ImageTransparency || 0), 0, 1);
+    const tileSize = BABYLON.Scalar.Clamp(Number(item.properties.Size || 2), 0.1, 100);
 
     if (item.textureLoadToken) item.textureLoadToken++;
     else item.textureLoadToken = 1;
@@ -664,8 +665,10 @@
       const context = dynamicTexture.getContext();
       context.clearRect(0, 0, textureSize, textureSize);
       const aspect = image.width / image.height;
-      const drawWidth = aspect >= 1 ? textureSize : textureSize * aspect;
-      const drawHeight = aspect >= 1 ? textureSize / aspect : textureSize;
+      const imageScale = Math.min(1, tileSize / Math.max(worldDimensions[0], worldDimensions[1]));
+      const maxDrawSize = textureSize * imageScale;
+      const drawWidth = aspect >= 1 ? maxDrawSize : maxDrawSize * aspect;
+      const drawHeight = aspect >= 1 ? maxDrawSize / aspect : maxDrawSize;
       context.drawImage(image, (textureSize - drawWidth) / 2, (textureSize - drawHeight) / 2, drawWidth, drawHeight);
       dynamicTexture.update(false);
       if (material.diffuseTexture) material.diffuseTexture.dispose();
