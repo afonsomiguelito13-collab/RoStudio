@@ -28,6 +28,28 @@ O instalador:
 
 Depois de iniciado, abre **http://localhost:3000** no navegador do mesmo dispositivo. Mantém o terminal aberto enquanto utilizas o editor.
 
+### Alterar a porta
+
+Por predefinição, o servidor usa a porta `3000`. Podes escolher outra:
+
+```bash
+node server.js --port 4000
+```
+
+Também funciona com `npm start`:
+
+```bash
+npm start -- --port 4000
+```
+
+Ou através da variável de ambiente:
+
+```bash
+PORT=4000 npm start
+```
+
+Depois abre **http://localhost:4000**. A porta tem de ser um número entre 1 e 65535. Se já estiver ocupada, o servidor avisa para escolheres outra.
+
 Para rever o instalador antes de o executar:
 
 ```bash
