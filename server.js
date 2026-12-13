@@ -4,33 +4,8 @@ const path = require("node:path");
 
 const root = __dirname;
 
-function readPort() {
-  const args = process.argv.slice(2);
-  let cliPort = null;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--port") cliPort = args[++i];
-    else if (args[i].startsWith("--port=")) cliPort = args[i].slice("--port=".length);
-  }
+const PORT = 3000; // Altera este número se a porta já estiver ocupada.
 
-  const rawPort = cliPort ?? process.env.PORT ?? "3000";
-  if (!/^\\d+$/.test(String(rawPort))) {
-    throw new Error("Porta inválida. Usa um número entre 1 e 65535.");
-  }
-
-  const value = Number(rawPort);
-  if (!Number.isInteger(value) || value < 1 || value > 65535) {
-    throw new Error("Porta inválida. Usa um número entre 1 e 65535.");
-  }
-  return value;
-}
-
-let port;
-try {
-  port = readPort();
-} catch (error) {
-  console.error(error.message);
-  process.exit(1);
-}
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -77,6 +52,16 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, "0.0.0.0", () => {
-  console.log(`RoStudio running at http://localhost:${port}`);
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`RoStudio running at http://localhost:${PORT}`);
+});
+
+server.on("error", (error) => {
+  if (error.code === "EADDRINUSE") {
+    console.error(`A porta ${PORT} já está ocupada. Altera PORT no início do server.js.`);
+    process.exitCode = 1;
+    return;
+  }
+  console.error("Erro ao iniciar o servidor:", error);
+  process.exitCode = 1;
 });
