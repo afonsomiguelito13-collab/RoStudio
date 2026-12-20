@@ -1156,6 +1156,7 @@
     selectObject(id);
     if (className === "Script" || className === "LocalScript") openScriptEditor(object);
     log(className + " criado" + (className === "Texture" ? " na Part selecionada." : " no Workspace."));
+    return object;
   }
 
   function renameSelected() {
@@ -1312,6 +1313,91 @@
   document.addEventListener("pointerdown", event => {
     if (!addMenu.contains(event.target) && event.target.id !== "add-object") addMenu.classList.remove("open");
   });
+  window.RoStudioMCP = {
+    async execute(command) {
+      const args = command.args || {};
+      const allowedParent = parentId => {
+        if (!parentId) return true;
+        const parent = objectStore.get(parentId);
+        return Boolean(parent && ["Service", "Folder", "Model"].includes(parent.className));
+      };
+      const applyParentAndName = (item, name, parentId) => {
+        if (name !== undefined) item.name = String(name).trim().slice(0, 80) || item.name;
+        if (parentId) {
+          if (!allowedParent(parentId) || parentId === item.id || isDescendant(parentId, item.id)) {
+            throw new Error("Parent inválido.");
+          }
+          item.parentId = parentId;
+          if (item.mesh) item.mesh.parent = objectStore.get(parentId)?.mesh || null;
+        }
+        if (item.mesh) item.mesh.name = item.name;
+      };
+      const lastCreated = () => [...objectStore.values()].filter(item => item.id.startsWith("object-")).at(-1);
+      switch (command.name) {
+        case "add_object": {
+          if (!["Part", "Folder", "Model"].includes(args.className)) throw new Error("Tipo de objeto não permitido.");
+          if (args.parentId && !allowedParent(args.parentId)) throw new Error("Parent inválido.");
+          createObject(args.className);
+          const item = lastCreated();
+          if (!item) throw new Error("O objeto não foi criado.");
+          applyParentAndName(item, args.name, args.parentId);
+          const allowed = { position: "Position", size: "Size", color: "Color", anchored: "Anchored", canCollide: "CanCollide" };
+          for (const [input, property] of Object.entries(allowed)) {
+            if (args[input] === undefined) continue;
+            const value = args[input];
+            if (input === "position" || input === "size") {
+              if (typeof value !== "string" || !value.split(",").map(Number).every(Number.isFinite) || value.split(",").length !== 3) throw new Error("Valor XYZ inválido.");
+              item.properties[property] = value;
+            } else if (input === "color") {
+              if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error("Cor hexadecimal inválida.");
+              item.properties[property] = value;
+            } else {
+              if (typeof value !== "boolean") throw new Error("A propriedade " + input + " tem de ser true ou false.");
+              item.properties[property] = value;
+            }
+            applyProperty(item, property, item.properties[property]);
+          }
+          renderExplorer();
+          renderProperties(item);
+          return { success: true, id: item.id, name: item.name, className: item.className, parentId: item.parentId };
+        }
+        case "create_script": {
+          if (!["Script", "LocalScript"].includes(args.className)) throw new Error("Tipo de script inválido.");
+          if (args.parentId && !allowedParent(args.parentId)) throw new Error("Parent inválido.");
+          if (args.source !== undefined && (typeof args.source !== "string" || args.source.length > 20000)) throw new Error("Source inválido ou demasiado grande.");
+          createObject(args.className);
+          const item = lastCreated();
+          applyParentAndName(item, args.name, args.parentId);
+          item.properties.Source = args.source || "";
+          if (activeScriptId === item.id) {
+            scriptSource.value = item.properties.Source;
+            scriptSource.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          renderExplorer();
+          renderProperties(item);
+          return { success: true, id: item.id, name: item.name, className: item.className, sourceSaved: true, executed: false };
+        }
+        case "launch_game":
+          await startClient();
+          return { success: mode === "client", mode };
+        case "stop_game":
+          stopClient();
+          return { success: mode === "editor", mode };
+        case "list_objects":
+          return { objects: [...objectStore.values()].map(item => ({
+            id: item.id, name: item.name, className: item.className, parentId: item.parentId
+          })) };
+        case "save_project":
+          saveProject(false);
+          return { success: true, savedLocally: true, format: "RoStudioPlace" };
+        case "list_places":
+          return { places: [{ id: "rostudio-place-1", name: gameSettings.name, isCurrent: true, idType: "RoStudio internal ID, not a Roblox PlaceId" }] };
+        default:
+          throw new Error("Ferramenta desconhecida.");
+      }
+    }
+  };
+
   createScene().then(() => {
     loadLocalProject();
     renderExplorer();
