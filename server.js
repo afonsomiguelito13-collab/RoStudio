@@ -42,8 +42,11 @@ function validLocalOrigin(req) {
   if (!origin) return true;
   try {
     const url = new URL(origin);
-    return (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
-      (url.protocol === "http:" || url.protocol === "https:");
+    const host = url.hostname.toLowerCase();
+    const local = host === "localhost" || host === "127.0.0.1";
+    const chatgpt = host === "chatgpt.com" || host.endsWith(".chatgpt.com") ||
+      host === "chat.openai.com" || host === "openai.com" || host.endsWith(".openai.com");
+    return (local || chatgpt) && (url.protocol === "http:" || url.protocol === "https:");
   } catch {
     return false;
   }
