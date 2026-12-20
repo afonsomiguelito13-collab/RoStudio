@@ -194,6 +194,7 @@
         <button class="transform-button" id="size-tool" type="button" disabled><i class="ti ti-box-model" aria-hidden="true"></i><span>Size</span></button>
         <button class="transform-button" id="rotate-tool" type="button" disabled><i class="ti ti-rotate-3d" aria-hidden="true"></i><span>Rotate</span></button>
       </div>
+      <button class="tool-button" id="mcp-button" type="button"><i class="ti ti-plug-connected"></i> MCP</button>
       <button class="tool-button" id="console-button" type="button"><i class="ti ti-terminal-2"></i> Console</button>
       <button class="tool-button" id="save-project" type="button"><i class="ti ti-device-floppy"></i> Save</button>
       <button class="tool-button exit" id="exit-editor" type="button"><i class="ti ti-door-exit"></i> Sair</button>
@@ -215,6 +216,16 @@
       <div class="console-output" id="console-output"></div>
     </section>
     <div class="status" id="render-status">A iniciar motor…</div>
+    <aside class="side-panel" id="mcp-panel">
+      <div class="panel-head"><span><i class="ti ti-plug-connected"></i> MCP</span><div class="panel-actions"><button class="mini-button" id="mcp-close" type="button" aria-label="Fechar"><i class="ti ti-x"></i></button></div></div>
+      <div class="tree" style="display:flex;flex-direction:column;gap:12px">
+        <div><strong style="font-size:12px">Estado do Editor</strong><p id="mcp-bridge-state" style="color:#86efac;font-size:11px;margin:6px 0">A iniciar bridge…</p></div>
+        <div><strong style="font-size:12px">Endpoint local</strong><input id="mcp-endpoint" readonly value="http://127.0.0.1:3000/mcp" style="width:100%;margin-top:7px;padding:9px;border:1px solid #414141;border-radius:6px;background:#222;color:#eee;font-size:11px"><button class="mini-button" id="mcp-copy-endpoint" type="button" style="margin-top:7px">Copiar endpoint</button></div>
+        <div><strong style="font-size:12px">Bearer token</strong><input id="mcp-token" readonly value="Disponível apenas no Editor local" style="width:100%;margin-top:7px;padding:9px;border:1px solid #414141;border-radius:6px;background:#222;color:#eee;font-size:10px"><button class="mini-button" id="mcp-copy-token" type="button" style="margin-top:7px">Copiar token</button></div>
+        <div style="padding:10px;border:1px solid #383838;border-radius:7px"><strong style="font-size:12px">Ligação ChatGPT</strong><p id="mcp-client-state" style="color:#aaa;font-size:11px;line-height:1.5;margin:7px 0 0">À espera de pedidos do ChatGPT.</p></div>
+        <p style="color:#888;font-size:10px;line-height:1.5">Abre o Editor em http://127.0.0.1:3000/editor.html. Mantém esta página aberta para o ChatGPT poder controlar o projeto. O token é privado, não o publiques.</p>
+      </div>
+    </aside>
     <aside class="side-panel" id="explorer-panel">
       <div class="panel-head"><span><i class="ti ti-list-tree"></i> Explorer</span><div class="panel-actions"><button class="mini-button" id="add-object" type="button" aria-label="Adicionar objeto"><i class="ti ti-plus"></i></button><button class="mini-button" id="rename-object" type="button" aria-label="Renomear"><i class="ti ti-pencil"></i></button><button class="mini-button" id="delete-object" type="button" aria-label="Apagar"><i class="ti ti-trash"></i></button><button class="mini-button" id="close-explorer" type="button" aria-label="Fechar"><i class="ti ti-x"></i></button></div></div>
       <div class="add-menu" id="add-menu">
@@ -249,6 +260,7 @@
   </main>
   <script src="https://cdn.babylonjs.com/babylon.js"></script>
   <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+  <script src="Engine/Core/mcp-bridge.js" defer></script>
   <script src="Engine/Core/editor.js" defer></script>
 </body>
 </html>
